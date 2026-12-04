@@ -15,4 +15,6 @@ services:
       - ${HOME}/ws/n8n-nodes/custom_nodes/dist:/home/node/.n8n/custom/n8n-nodes-robot-controller
       - ${HOME}/ws/n8n-nodes/custom_nodes/node_modules:/home/node/.n8n/custom/node_modules
       - ${HOME}/ws/n8n/workflows:/home/node/workflows
+      # stessa cartella progetti di rapt-os-api in dev (BP_PROJECTS_DIR): l'auto-import del fork legge /home/node/projects
+      - ${BP_PROJECTS_DIR:-${HOME}/.local/share/rapt-os/projects}:/home/node/projects
     command: /bin/sh -c "mkdir -p /home/node/workflows && node bin/n8n import:workflow --separate --input=/home/node/workflows || true; node bin/n8n start"
