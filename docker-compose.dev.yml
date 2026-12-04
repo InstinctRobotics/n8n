@@ -10,9 +10,19 @@ services:
     working_dir: /usr/local/lib/node_modules/n8n
     environment:
       - N8N_CUSTOM_EXTENSIONS=/home/node/.n8n/custom
+      # hook del controllo esecuzioni come nella release (il modulo del gate e' nei nodi montati sotto)
+      - EXTERNAL_HOOK_FILES=/home/node/hooks/rapt-hooks.js
     volumes:
       - ${HOME}/ws/n8n/compiled:/usr/local/lib/node_modules/n8n
       - ${HOME}/ws/n8n-nodes/custom_nodes/dist:/home/node/.n8n/custom/n8n-nodes-robot-controller
       - ${HOME}/ws/n8n-nodes/custom_nodes/node_modules:/home/node/.n8n/custom/node_modules
-      - ${HOME}/ws/n8n/workflows:/home/node/workflows
-    command: /bin/sh -c "mkdir -p /home/node/workflows && node bin/n8n import:workflow --separate --input=/home/node/workflows || true; node bin/n8n start"
+      # avvio identico alla release: entrypoint.sh di n8n-nodes (db-check e backup, reconcile cartella <-> DB,
+      # tutto disattivato al boot, watcher che riscrive le modifiche nei file del progetto, chiave API)
+      - ${HOME}/ws/n8n-nodes/entrypoint.sh:/home/node/entrypoint.sh:ro
+      - ${HOME}/ws/n8n-nodes/project_workflows.py:/home/node/project_workflows.py:ro
+      - ${HOME}/ws/n8n-nodes/provision_api_key.py:/home/node/provision_api_key.py:ro
+      - ${HOME}/ws/n8n-nodes/dev-rebuild-native.sh:/home/node/dev-rebuild-native.sh:ro
+      - ${HOME}/ws/n8n-nodes/hooks:/home/node/hooks:ro
+      # stessa cartella progetti di rapt-os-api in dev (BP_PROJECTS_DIR): l'auto-import del fork legge /home/node/projects
+      - ${BP_PROJECTS_DIR:-${HOME}/.local/share/rapt-os/projects}:/home/node/projects
+    command: /bin/sh /home/node/entrypoint.sh
