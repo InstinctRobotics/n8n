@@ -420,10 +420,13 @@ describe('ResourcesListLayout', () => {
 			});
 			await waitAllPromises();
 
-			expect(queryByTestId('pagination')).not.toBeInTheDocument();
+			expect(queryByTestId('resources-list-pagination')).not.toBeInTheDocument();
+
+			await rerender({ totalItems: 100 });
+			expect(queryByTestId('resources-list-pagination')).not.toBeInTheDocument();
 
 			await rerender({ totalItems: 101 });
-			expect(queryByTestId('pagination')).toBeInTheDocument();
+			expect(queryByTestId('resources-list-pagination')).toBeInTheDocument();
 			expect(queryByTestId('pagination-total')).not.toBeInTheDocument();
 			expect(queryByTestId('pagination-sizes')).not.toBeInTheDocument();
 		});

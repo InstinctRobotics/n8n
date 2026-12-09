@@ -18,8 +18,13 @@ import useEnvironmentsStore from '@/features/settings/environments.ee/environmen
 import { useProjectsStore } from '@/features/collaboration/projects/projects.store';
 import { useSourceControlStore } from '@/features/integrations/sourceControl.ee/sourceControl.store';
 import type { Project } from '@/features/collaboration/projects/projects.types';
+import * as projectsApi from '@/features/collaboration/projects/projects.api';
 import type { SourceControlPreferences } from '@/features/integrations/sourceControl.ee/sourceControl.types';
 import { resetEmbedMode } from '@/app/composables/useEmbedMode';
+
+vi.mock('@/features/collaboration/projects/projects.api', () => ({
+	getProject: vi.fn(),
+}));
 
 const router = createRouter({
 	history: createWebHistory(),
@@ -661,6 +666,22 @@ describe('ProjectVariables', () => {
 				configurable: true,
 				get: () => ({}),
 			});
+			vi.mocked(projectsApi.getProject).mockResolvedValue({
+				id: 'personal-project-id',
+				name: 'Current Project',
+				type: 'personal',
+				icon: null,
+				relations: [],
+				scopes: [
+					'projectVariable:create',
+					'projectVariable:read',
+					'projectVariable:update',
+					'projectVariable:delete',
+				],
+				rolesManaged: false,
+				createdAt: '',
+				updatedAt: '',
+			});
 			window.history.replaceState({}, '', '/projects/personal-project-id/variables?raptEmbed=1&raptProject=personal-project-id');
 			await router.push('/projects/personal-project-id/variables?raptEmbed=1&raptProject=personal-project-id');
 
@@ -669,6 +690,10 @@ describe('ProjectVariables', () => {
 					id: '1',
 					key: 'EMBED_VAR',
 					value: 'value',
+					project: {
+						id: 'personal-project-id',
+						name: 'Current Project',
+					},
 				},
 			]);
 
