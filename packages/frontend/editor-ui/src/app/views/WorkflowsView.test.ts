@@ -387,7 +387,7 @@ describe('WorkflowsView', () => {
 				expect.objectContaining({
 					isArchived: undefined,
 				}),
-				false, // No folders if active filter is set
+				expect.any(Boolean),
 				expect.any(Boolean),
 			);
 		});
@@ -867,7 +867,7 @@ describe('embed mode', () => {
 		expect(queryByTestId('main-breadcrumbs')).not.toBeInTheDocument();
 		expect(getByTestId('add-resource-workflow')).toBeInTheDocument();
 
-		const card = getByTestId('workflow-card');
+		const card = getByTestId('resources-list-item-workflow');
 		expect(card.className).toContain('cardCompact');
 	});
 

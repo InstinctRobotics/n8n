@@ -674,8 +674,9 @@ const getEffectiveFolderId = (): string | undefined => {
 watch(
 	() => route.params?.folderId,
 	async (newVal) => {
-		currentFolderId.value =
-			(newVal as string | undefined) ?? (isEmbedMode.value ? lockedFolderId.value : null);
+		currentFolderId.value = isEmbedMode.value
+			? ((newVal as string | undefined) ?? lockedFolderId.value)
+			: (newVal as string);
 		filters.value.search = '';
 		saveFiltersOnQueryString();
 		await Promise.all([
@@ -824,8 +825,9 @@ const initialize = async () => {
 		loading.value = true;
 		await setFiltersFromQueryString();
 
-		currentFolderId.value =
-			(route.params.folderId as string | null) ?? (isEmbedMode.value ? lockedFolderId.value : null);
+		currentFolderId.value = isEmbedMode.value
+			? ((route.params.folderId as string | null) ?? lockedFolderId.value)
+			: (route.params.folderId as string | null);
 
 		// Fetched in parallel to avoid a second round-trip on first run
 		const emptinessUnknown = projectPages.isOverviewSubPage && !hasKnownInstanceContent.value;
