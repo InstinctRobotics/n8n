@@ -842,7 +842,7 @@ defineExpose({
 					v-else-if="filteredAndSortedResources.length > 0"
 					ref="listWrapperRef"
 					data-test-id="resources-list-wrapper"
-					:class="$style.listWrapper"
+					:class="[$style.listWrapper, isEmbedMode && $style.embedNoScrollbar]"
 				>
 					<!-- FULL SCROLLING LIST (Shows all resources, filtering and sorting is done in this component) -->
 					<N8nRecycleScroller
@@ -984,6 +984,17 @@ defineExpose({
 
 .listItems {
 	overflow-y: auto;
+}
+
+/* Embed mode: the list still scrolls (wheel/touch) but shows no scrollbar */
+.embedNoScrollbar,
+.embedNoScrollbar * {
+	scrollbar-width: none;
+	-ms-overflow-style: none;
+}
+
+.embedNoScrollbar *::-webkit-scrollbar {
+	display: none;
 }
 
 .listPagination {
