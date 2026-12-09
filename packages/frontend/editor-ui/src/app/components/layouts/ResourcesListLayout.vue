@@ -737,7 +737,7 @@ defineExpose({
 										:model-value="filtersModel.search"
 										:class="$style.embedSearch"
 										:placeholder="getResourceText('search.placeholder', 'search.placeholder')"
-										size="small"
+										size="medium"
 										clearable
 										data-test-id="resources-list-search"
 										@update:model-value="onSearch"
@@ -1019,6 +1019,7 @@ defineExpose({
 
 .embedSearch {
 	width: 170px;
+	max-width: 28vw;
 }
 
 .embedSortList {

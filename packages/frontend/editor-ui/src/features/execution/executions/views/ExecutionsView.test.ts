@@ -141,13 +141,14 @@ describe('ExecutionsView', () => {
 			}
 		});
 
-		it('should render executions view cleanly with ProjectHeader in embed mode', async () => {
+		it('should render executions view cleanly with ProjectHeader and without Create workflow in embed mode', async () => {
 			Object.defineProperty(window, 'top', {
 				configurable: true,
 				get: () => ({}),
 			});
 			window.history.replaceState({}, '', '/?raptEmbed=1&raptProject=p1');
 			route.params.projectId = 'p1';
+			route.name = VIEWS.PROJECTS_EXECUTIONS;
 			workflowsListStore.hasFetchedAllWorkflows.mockReturnValue(true);
 			workflowsListStore.allWorkflows = [{ id: 'w1' } as IWorkflowDb];
 
@@ -168,6 +169,35 @@ describe('ExecutionsView', () => {
 			expect(getByTestId('global-executions-list-stub')).toBeInTheDocument();
 			expect(queryByTestId('project-name')).not.toBeInTheDocument();
 			expect(getByTestId('project-tabs')).toBeInTheDocument();
+			expect(getByTestId('project-tabs').className).toContain('tabsEmbed');
+			expect(queryByTestId('add-resource-workflow')).not.toBeInTheDocument();
+			expect(queryByTestId('add-resource-buttons')).not.toBeInTheDocument();
+		});
+
+		it('should keep Create workflow button in ProjectHeader on executions view when embed mode is off', async () => {
+			resetEmbedMode();
+			window.history.replaceState({}, '', '/');
+			route.params.projectId = 'p1';
+			route.name = VIEWS.PROJECTS_EXECUTIONS;
+			workflowsListStore.hasFetchedAllWorkflows.mockReturnValue(true);
+			workflowsListStore.allWorkflows = [{ id: 'w1' } as IWorkflowDb];
+
+			const renderUnstubbedHeader = createComponentRenderer(ExecutionsView, {
+				global: {
+					stubs: {
+						GlobalExecutionsList: {
+							template: '<div data-test-id="global-executions-list-stub"><slot /></div>',
+						},
+						InsightsSummary: true,
+					},
+				},
+			});
+
+			const { getByTestId } = renderUnstubbedHeader();
+			await waitAllPromises();
+
+			expect(getByTestId('project-tabs').className).not.toContain('tabsEmbed');
+			expect(getByTestId('add-resource-workflow')).toBeInTheDocument();
 		});
 	});
 });

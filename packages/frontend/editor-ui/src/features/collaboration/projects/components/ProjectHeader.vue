@@ -83,7 +83,17 @@ const projectPages = useProjectPages();
 const props = defineProps<{
 	hasActiveCallouts?: boolean;
 	mainButton?: ActionTypes;
+	hideCreateButton?: boolean;
 }>();
+
+const EXECUTIONS_VIEWS: string[] = [VIEWS.EXECUTIONS, VIEWS.PROJECTS_EXECUTIONS];
+
+const showEmbedCreateButton = computed(
+	() =>
+		route.name !== VIEWS.PROJECT_SETTINGS &&
+		!EXECUTIONS_VIEWS.includes(route.name?.toString() ?? '') &&
+		!props.hideCreateButton,
+);
 
 const emit = defineEmits<{
 	createFolder: [];
@@ -562,7 +572,7 @@ const onSelect = (action: string, source: CreateSource) => {
 		<slot></slot>
 		<div :class="[$style.actions, isEmbedMode && $style.actionsEmbed]">
 			<ProjectTabs
-				:class="$style.tabs"
+				:class="[$style.tabs, isEmbedMode && $style.tabsEmbed]"
 				:page-type="pageType"
 				:show-executions="!projectPages.isSharedSubPage"
 				:show-settings="showSettings && !isEmbedMode"
@@ -575,7 +585,7 @@ const onSelect = (action: string, source: CreateSource) => {
 					data-test-id="project-header-embed-controls"
 				/>
 				<div
-					v-if="route.name !== VIEWS.PROJECT_SETTINGS"
+					v-if="showEmbedCreateButton"
 					ref="headerActionsRef"
 					:class="[$style.headerActions]"
 				>
@@ -628,8 +638,15 @@ const onSelect = (action: string, source: CreateSource) => {
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--spacing--xs);
-	flex-wrap: wrap;
+	flex-wrap: nowrap;
+	min-height: var(--height--md);
 	padding: 0 0 var(--spacing--2xs);
+
+	.tabsEmbed {
+		flex: 1 1 0%;
+		width: auto;
+		min-width: 0;
+	}
 }
 
 .tabs {
@@ -639,9 +656,11 @@ const onSelect = (action: string, source: CreateSource) => {
 .embedTrailing {
 	display: flex;
 	align-items: center;
+	justify-content: flex-end;
 	gap: var(--spacing--2xs);
 	margin-left: auto;
 	flex-shrink: 0;
+	min-height: var(--height--md);
 }
 
 .embedFiltersTarget {

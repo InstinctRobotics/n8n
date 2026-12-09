@@ -717,19 +717,100 @@ describe('ProjectHeader', () => {
 				scopes: ['workflow:create', 'folder:create', 'project:update'],
 			});
 
-			const { queryByTestId, getByTestId } = renderComponent();
+			const { container, queryByTestId, getByTestId } = renderComponent();
 
 			expect(queryByTestId('project-name')).not.toBeInTheDocument();
 			expect(queryByTestId('project-subtitle')).not.toBeInTheDocument();
 			expect(getByTestId('add-resource-workflow')).toBeInTheDocument();
 			expect(getByTestId('add-resource-buttons')).toBeInTheDocument();
 			expect(getByTestId('project-header-embed-controls')).toBeInTheDocument();
+
+			const actionsRow = container.querySelector('[class*="actionsEmbed"]');
+			const embedTrailing = container.querySelector('[class*="embedTrailing"]');
+			expect(actionsRow).not.toBeNull();
+			expect(embedTrailing).not.toBeNull();
+			expect(actionsRow!.contains(embedTrailing)).toBe(true);
+			expect(actionsRow!.contains(getByTestId('add-resource-workflow'))).toBe(true);
 			expect(projectTabsSpy).toHaveBeenCalledWith(
 				expect.objectContaining({
 					'show-settings': false,
 				}),
 				null,
 			);
+		});
+
+		it.each([
+			{ mainButton: 'credential' as const, expectedTestId: 'add-resource-credential' },
+			{ mainButton: 'variable' as const, expectedTestId: 'add-resource-variable' },
+			{ mainButton: 'dataTable' as const, expectedTestId: 'add-resource-dataTable' },
+		])(
+			'should show $expectedTestId instead of Create workflow for $mainButton in embed mode',
+			({ mainButton, expectedTestId }) => {
+				Object.defineProperty(window, 'top', {
+					configurable: true,
+					get: () => ({}),
+				});
+				window.history.replaceState({}, '', '/?raptEmbed=1&raptProject=123');
+				route.params.projectId = '123';
+				projectsStore.currentProject = createTestProject({
+					id: '123',
+					scopes: [
+						'workflow:create',
+						'credential:create',
+						'projectVariable:create',
+						'dataTable:create',
+					],
+				});
+
+				const { getByTestId, queryByTestId } = renderComponent({
+					props: { mainButton },
+				});
+
+				expect(getByTestId(expectedTestId)).toBeInTheDocument();
+				expect(queryByTestId('add-resource-workflow')).not.toBeInTheDocument();
+			},
+		);
+
+		it('should hide creation button on executions view in embed mode', () => {
+			Object.defineProperty(window, 'top', {
+				configurable: true,
+				get: () => ({}),
+			});
+			window.history.replaceState({}, '', '/?raptEmbed=1&raptProject=123');
+			vi.spyOn(router, 'useRoute').mockReturnValueOnce({
+				name: VIEWS.PROJECTS_EXECUTIONS,
+				params: { projectId: '123' },
+			} as unknown as RouteLocationNormalizedLoadedGeneric);
+			projectsStore.currentProject = createTestProject({
+				id: '123',
+				scopes: ['workflow:create'],
+			});
+
+			const { container, queryByTestId, getByTestId } = renderComponent();
+
+			expect(container.querySelector('[class*="actionsEmbed"]')).not.toBeNull();
+			expect(getByTestId('project-header-embed-controls')).toBeInTheDocument();
+			expect(queryByTestId('add-resource-workflow')).not.toBeInTheDocument();
+			expect(queryByTestId('add-resource-buttons')).not.toBeInTheDocument();
+		});
+
+		it('should keep creation button on executions view and omit embed toolbar when embed mode is off', () => {
+			resetEmbedMode();
+			window.history.replaceState({}, '', '/');
+			vi.spyOn(router, 'useRoute').mockReturnValueOnce({
+				name: VIEWS.PROJECTS_EXECUTIONS,
+				params: { projectId: '123' },
+			} as unknown as RouteLocationNormalizedLoadedGeneric);
+			projectsStore.currentProject = createTestProject({
+				id: '123',
+				scopes: ['workflow:create'],
+			});
+
+			const { container, queryByTestId, getByTestId } = renderComponent();
+
+			expect(container.querySelector('[class*="actionsEmbed"]')).toBeNull();
+			expect(queryByTestId('project-header-embed-controls')).not.toBeInTheDocument();
+			expect(getByTestId('add-resource-workflow')).toBeInTheDocument();
 		});
 	});
 });

@@ -1,5 +1,7 @@
+import { defineComponent, inject, ref, watch } from 'vue';
 import { setActivePinia } from 'pinia';
 import { createTestingPinia } from '@pinia/testing';
+import { within } from '@testing-library/vue';
 import { createComponentRenderer } from '@/__tests__/render';
 import ResourcesListLayout from '@/app/components/layouts/ResourcesListLayout.vue';
 import type { Resource } from '@/Interface';
@@ -8,6 +10,7 @@ import { waitAllPromises } from '@/__tests__/utils';
 import type { ProjectSharingData } from '@/features/collaboration/projects/projects.types';
 import userEvent from '@testing-library/user-event';
 import { EMBED_PAGE_SIZE, resetEmbedMode } from '@/app/composables/useEmbedMode';
+import { EmbedToolbarTargetKey } from '@/app/constants/injectionKeys';
 
 const TEST_HOME_PROJECT: ProjectSharingData = vi.hoisted(() => ({
 	id: '1',
@@ -452,5 +455,64 @@ describe('ResourcesListLayout', () => {
 			await userEvent.click(getByTestId('resources-list-sort-toggle'));
 			expect(getByTestId('resources-list-sort')).toBeInTheDocument();
 		});
+
+		it('should teleport compact controls into the header EmbedToolbarTargetKey target', async () => {
+			const EmbedHeaderStub = defineComponent({
+				setup() {
+					const target = inject(EmbedToolbarTargetKey, null);
+					const targetEl = ref<HTMLElement | null>(null);
+					watch(
+						targetEl,
+						(el) => {
+							if (target) {
+								target.value = el;
+							}
+						},
+						{ immediate: true },
+					);
+					return { targetEl };
+				},
+				template: '<div ref="targetEl" data-test-id="embed-header-target" />',
+			});
+
+			const { getByTestId } = renderComponent({
+				props: {
+					resources: TEST_WORKFLOWS,
+					type: 'list-paginated',
+					totalItems: 2,
+				},
+				slots: {
+					header: EmbedHeaderStub,
+				},
+			});
+			await waitAllPromises();
+
+			const target = getByTestId('embed-header-target');
+			expect(within(target).getByTestId('resources-list-embed-controls')).toBeInTheDocument();
+			expect(within(target).getByTestId('resources-list-search-toggle')).toBeInTheDocument();
+			expect(within(target).getByTestId('resources-list-sort-toggle')).toBeInTheDocument();
+			expect(within(target).getByTestId('resources-list-filters-trigger')).toBeInTheDocument();
+		});
+	});
+
+	it('should render standard search, sort and filter controls when embed mode is off', async () => {
+		resetEmbedMode();
+		window.history.replaceState({}, '', '/');
+
+		const { getByTestId, queryByTestId } = renderComponent({
+			props: {
+				resources: TEST_WORKFLOWS,
+				type: 'list-paginated',
+				totalItems: 2,
+			},
+		});
+		await waitAllPromises();
+
+		expect(queryByTestId('resources-list-embed-controls')).not.toBeInTheDocument();
+		expect(queryByTestId('resources-list-search-toggle')).not.toBeInTheDocument();
+		expect(queryByTestId('resources-list-sort-toggle')).not.toBeInTheDocument();
+		expect(getByTestId('resources-list-search')).toBeInTheDocument();
+		expect(getByTestId('resources-list-sort')).toBeInTheDocument();
+		expect(getByTestId('resources-list-filters-trigger')).toBeInTheDocument();
 	});
 });
