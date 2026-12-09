@@ -623,6 +623,20 @@ const tags = computed(
 					{{ locale.baseText('workflows.item.readonly') }}
 				</N8nBadge>
 			</N8nText>
+			<span
+				v-if="compact && props.areTagsEnabled && tags.length > 0"
+				:class="$style.cardCompactTags"
+				@click.stop
+			>
+				<N8nTags
+					:tags="tags"
+					:truncate-at="2"
+					truncate
+					data-test-id="workflow-card-tags"
+					@click:tag="onClickTag"
+					@expand="onExpandTags"
+				/>
+			</span>
 		</template>
 		<div v-if="!compact" :class="$style.cardDescription">
 			<span v-show="data">
@@ -890,12 +904,13 @@ const tags = computed(
 }
 
 .cardLink.cardCompact {
-	--card--padding: var(--spacing--2xs) var(--spacing--xs);
+	--card--padding: var(--spacing--2xs) var(--spacing--sm);
 	--card--append--width: auto;
 
 	flex-direction: row;
 	align-items: center;
 	min-height: 44px;
+	padding: var(--spacing--2xs) var(--spacing--sm);
 
 	:global([data-test-id='card-content']) {
 		min-width: 0;
@@ -910,9 +925,29 @@ const tags = computed(
 	.cardHeading {
 		display: flex;
 		align-items: center;
+		flex: 0 1 auto;
 		padding: 0;
 		min-width: 0;
 		word-break: normal;
+
+		:global(.n8n-badge) {
+			flex-shrink: 0;
+		}
+	}
+
+	.cardCompactTags {
+		display: inline-flex;
+		align-items: center;
+		flex-shrink: 0;
+		min-width: 0;
+		max-width: 45%;
+		margin-left: var(--spacing--xs);
+		margin-right: auto;
+
+		:global(.n8n-tags) {
+			flex-wrap: nowrap;
+			margin-top: 0;
+		}
 	}
 
 	.cardActions {

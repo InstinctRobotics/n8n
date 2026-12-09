@@ -1409,16 +1409,20 @@ describe('WorkflowCard', () => {
 	});
 
 	describe('compact mode', () => {
-		it('should render single-row compact card with title, dependencies, published badge and actions', () => {
+		it('should render single-row compact card with title, inline tags, dependencies, published badge and actions', () => {
 			const data = createWorkflow({
 				name: 'Very Long Workflow Name That Should Truncate Cleanly',
 				activeVersionId: 'v1',
-				tags: [{ id: 'tag-1', name: 'Tag 1' }],
+				tags: [
+					{ id: 'tag-1', name: 'Tag 1' },
+					{ id: 'tag-2', name: 'Tag 2' },
+					{ id: 'tag-3', name: 'Tag 3' },
+				],
 			});
 			const dependencies = useDependencies();
 			vi.spyOn(dependencies, 'hasDependencies').mockReturnValue(true);
 
-			const { getByTestId, queryByTestId, container } = renderComponent({
+			const { getByTestId, container } = renderComponent({
 				props: {
 					data,
 					compact: true,
@@ -1431,8 +1435,51 @@ describe('WorkflowCard', () => {
 			expect(getByTestId('workflow-card-name')).toHaveTextContent(data.name);
 			expect(getByTestId('workflow-card-publish-indicator')).toBeInTheDocument();
 			expect(getByTestId('workflow-card-actions')).toBeInTheDocument();
-			expect(queryByTestId('workflow-card-tags')).not.toBeInTheDocument();
 			expect(container.querySelector('[class*="cardDescription"]')).not.toBeInTheDocument();
+
+			const cardContent = getByTestId('card-content');
+			const cardAppend = getByTestId('card-append');
+			const tagsEl = getByTestId('workflow-card-tags');
+			expect(cardContent).toContainElement(tagsEl);
+			expect(cardAppend).not.toContainElement(tagsEl);
+			expect(within(tagsEl).getByText('Tag 1')).toBeInTheDocument();
+			expect(within(tagsEl).getByText('Tag 2')).toBeInTheDocument();
+			expect(within(tagsEl).queryByText('Tag 3')).not.toBeInTheDocument();
+			expect(within(tagsEl).getByText('+1 more')).toBeInTheDocument();
+		});
+
+		it('should emit click:tag without opening workflow when clicking a tag in compact mode', async () => {
+			const data = createWorkflow({
+				tags: [{ id: 'tag-1', name: 'Tag 1' }],
+			});
+
+			const { getByTestId, emitted } = renderComponent({
+				props: {
+					data,
+					compact: true,
+				},
+			});
+
+			await userEvent.click(within(getByTestId('workflow-card-tags')).getByText('Tag 1'));
+
+			expect(emitted()['click:tag']).toEqual([['tag-1', expect.anything()]]);
+			expect(router.push).not.toHaveBeenCalled();
+		});
+
+		it('should hide tags in compact mode when tags are empty or disabled', () => {
+			const data = createWorkflow({
+				tags: [{ id: 'tag-1', name: 'Tag 1' }],
+			});
+
+			const { queryByTestId } = renderComponent({
+				props: {
+					data,
+					compact: true,
+					areTagsEnabled: false,
+				},
+			});
+
+			expect(queryByTestId('workflow-card-tags')).not.toBeInTheDocument();
 		});
 
 		it('should keep standard multi-row card when compact is false', () => {
