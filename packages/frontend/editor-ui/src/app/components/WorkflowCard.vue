@@ -79,6 +79,7 @@ const props = withDefaults(
 		canManageInstanceMcp?: boolean;
 		isWorkflowCardMcpToggleEnabled?: boolean;
 		areFoldersEnabled?: boolean;
+		compact?: boolean;
 	}>(),
 	{
 		readOnly: false,
@@ -90,6 +91,7 @@ const props = withDefaults(
 		canManageInstanceMcp: false,
 		isWorkflowCardMcpToggleEnabled: false,
 		areFoldersEnabled: false,
+		compact: false,
 	},
 );
 
@@ -601,6 +603,7 @@ const tags = computed(
 		:class="{
 			[$style.cardLink]: true,
 			[$style.cardArchived]: data.isArchived,
+			[$style.cardCompact]: compact,
 		}"
 		data-test-id="workflow-card"
 		@click="onClick"
@@ -615,13 +618,13 @@ const tags = computed(
 				}"
 				data-test-id="workflow-card-name"
 			>
-				{{ data.name }}
+				<span :class="{ [$style.cardTitleText]: compact }">{{ data.name }}</span>
 				<N8nBadge v-if="!workflowPermissions.update" class="ml-3xs" theme="tertiary" bold>
 					{{ locale.baseText('workflows.item.readonly') }}
 				</N8nBadge>
 			</N8nText>
 		</template>
-		<div :class="$style.cardDescription">
+		<div v-if="!compact" :class="$style.cardDescription">
 			<span v-show="data">
 				{{ locale.baseText('workflows.item.updated') }}
 				<TimeAgo :date="String(data.updatedAt)" />
@@ -677,7 +680,7 @@ const tags = computed(
 					data-test-id="workflow-card-dependencies"
 				/>
 				<ProjectCardBadge
-					v-if="showOwnershipBadge"
+					v-if="showOwnershipBadge && !compact"
 					:class="{ [$style.cardBadge]: true, [$style['with-breadcrumbs']]: showCardBreadcrumbs }"
 					:resource="data"
 					:resource-type="ResourceType.Workflow"
@@ -724,7 +727,7 @@ const tags = computed(
 					}}</N8nText>
 				</div>
 				<WorkflowCardMcpToggle
-					v-if="props.isWorkflowCardMcpToggleEnabled"
+					v-if="props.isWorkflowCardMcpToggleEnabled && !compact"
 					:workflow-id="data.id"
 					:available-in-mcp="data.settings?.availableInMCP ?? false"
 					:can-edit="canEditMcp"
@@ -876,6 +879,49 @@ const tags = computed(
 @include mixins.breakpoint('xs-only') {
 	.breadcrumbs > div {
 		flex-direction: column;
+	}
+}
+
+.cardTitleText {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.cardLink.cardCompact {
+	--card--padding: var(--spacing--2xs) var(--spacing--xs);
+	--card--append--width: auto;
+
+	flex-direction: row;
+	align-items: center;
+	min-height: 44px;
+
+	:global([data-test-id='card-content']) {
+		min-width: 0;
+		flex: 1 1 0%;
+	}
+
+	:global([data-test-id='card-append']) {
+		flex-shrink: 0;
+		width: auto;
+	}
+
+	.cardHeading {
+		display: flex;
+		align-items: center;
+		padding: 0;
+		min-width: 0;
+		word-break: normal;
+	}
+
+	.cardActions {
+		width: auto;
+		padding: 0 0 0 var(--spacing--xs);
+		justify-content: flex-end;
+		align-items: center;
+		flex-shrink: 0;
+		flex-wrap: nowrap;
 	}
 }
 </style>

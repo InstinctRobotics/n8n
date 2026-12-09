@@ -22,6 +22,7 @@ import userEvent from '@testing-library/user-event';
 import { waitFor, within } from '@testing-library/vue';
 import { createRouter, createWebHistory } from 'vue-router';
 import { useReadyToRunStore } from '@/features/workflows/readyToRun/stores/readyToRun.store';
+import { EMBED_PAGE_SIZE, resetEmbedMode } from '@/app/composables/useEmbedMode';
 
 vi.mock('@/features/collaboration/projects/projects.api');
 vi.mock('@n8n/rest-api-client/api/users');
@@ -766,5 +767,132 @@ describe('onboarding loading state', () => {
 
 		await waitAllPromises();
 		expect(queryByTestId('workflows-onboarding-loading')).not.toBeInTheDocument();
+	});
+});
+
+describe('embed mode', () => {
+	const originalTopDescriptor = Object.getOwnPropertyDescriptor(window, 'top');
+
+	beforeEach(async () => {
+		localStorage.clear();
+		sessionStorage.clear();
+		resetEmbedMode();
+		Object.defineProperty(window, 'top', {
+			configurable: true,
+			get: () => ({}),
+		});
+		await router.push('/proj-1/folders/folder-1?raptEmbed=1&raptProject=proj-1&raptFolder=folder-1');
+		await router.isReady();
+		window.history.replaceState(
+			{},
+			'',
+			'/proj-1/folders/folder-1?raptEmbed=1&raptProject=proj-1&raptFolder=folder-1',
+		);
+
+		pinia = createTestingPinia({
+			initialState: {
+				[STORES.SETTINGS]: {
+					settings: {
+						enterprise: { sharing: false, projects: { team: { limit: 5 } } },
+						folders: { enabled: true },
+					},
+				},
+			},
+		});
+		foldersStore = mockedStore(useFoldersStore);
+		workflowsListStore = mockedStore(useWorkflowsListStore);
+		settingsStore = mockedStore(useSettingsStore);
+
+		const projectsStore = mockedStore(useProjectsStore);
+		projectsStore.currentProject = {
+			id: 'proj-1',
+			name: 'Locked Project',
+			type: 'team',
+			scopes: ['workflow:create', 'folder:create'],
+		} as Project;
+
+		foldersStore.breadcrumbsCache = {
+			'folder-1': { id: 'folder-1', name: 'Locked Folder' },
+		};
+		foldersStore.fetchTotalWorkflowsAndFoldersCount.mockResolvedValue(1);
+		workflowsListStore.fetchActiveWorkflows.mockResolvedValue([]);
+		workflowsListStore.fetchWorkflowsPage.mockResolvedValue([
+			{
+				id: 'wf-1',
+				name: 'Embed Workflow',
+				resource: 'workflow',
+				active: true,
+				activeVersionId: 'v1',
+				isArchived: false,
+				createdAt: new Date().toISOString(),
+				updatedAt: new Date().toISOString(),
+				scopes: ['workflow:read', 'workflow:update'],
+			} as WorkflowListResource,
+		]);
+		workflowsListStore.totalWorkflowCount = 1;
+
+		const readyToRunStore = mockedStore(useReadyToRunStore);
+		vi.spyOn(readyToRunStore, 'getSimplifiedLayoutVisibility').mockReturnValue(false);
+
+		projectPages = useProjectPages();
+		vi.spyOn(projectPages, 'isOverviewSubPage', 'get').mockReturnValue(false);
+		vi.spyOn(projectPages, 'isSharedSubPage', 'get').mockReturnValue(false);
+	});
+
+	afterEach(() => {
+		sessionStorage.clear();
+		resetEmbedMode();
+		window.history.replaceState({}, '', '/');
+		if (originalTopDescriptor) {
+			Object.defineProperty(window, 'top', originalTopDescriptor);
+		}
+	});
+
+	it('should fetch with pageSize 100, hide root breadcrumbs/project title, keep create button, and render compact cards', async () => {
+		const { queryByTestId, getByTestId } = renderComponent({ pinia });
+		await waitAllPromises();
+
+		expect(workflowsListStore.fetchWorkflowsPage).toHaveBeenCalledWith(
+			'proj-1',
+			1,
+			EMBED_PAGE_SIZE,
+			expect.any(String),
+			expect.objectContaining({
+				parentFolderId: 'folder-1',
+			}),
+			true,
+			false,
+		);
+		expect(queryByTestId('project-name')).not.toBeInTheDocument();
+		expect(queryByTestId('main-breadcrumbs')).not.toBeInTheDocument();
+		expect(getByTestId('add-resource-workflow')).toBeInTheDocument();
+
+		const card = getByTestId('workflow-card');
+		expect(card.className).toContain('cardCompact');
+	});
+
+	it('should keep parentFolderId locked to raptFolder when searching', async () => {
+		const { getByTestId } = renderComponent({ pinia });
+		await waitAllPromises();
+		workflowsListStore.fetchWorkflowsPage.mockClear();
+
+		await userEvent.click(getByTestId('resources-list-search-toggle'));
+		const searchInput = getByTestId('resources-list-search');
+		await userEvent.type(searchInput, 'test');
+
+		await waitFor(() => {
+			expect(workflowsListStore.fetchWorkflowsPage).toHaveBeenCalledWith(
+				'proj-1',
+				1,
+				EMBED_PAGE_SIZE,
+				expect.any(String),
+				expect.objectContaining({
+					query: 'test',
+					parentFolderId: 'folder-1',
+				}),
+				true,
+				false,
+			);
+		});
 	});
 });

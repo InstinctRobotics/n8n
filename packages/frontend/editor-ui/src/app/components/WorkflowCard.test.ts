@@ -21,6 +21,7 @@ import { useUsersStore } from '@n8n/stores/users.store';
 import { useMCPStore } from '@/features/ai/mcpAccess/mcp.store';
 import { useUIStore } from '@/app/stores/ui.store';
 import { SURFACE_MCP_ONBOARDING_MODAL_KEY } from '@/experiments/surfaceMcpToNewCloudUsers/constants';
+import { useDependencies } from '@/app/composables/useDependencies';
 
 vi.mock('vue-router', () => {
 	const push = vi.fn();
@@ -1404,6 +1405,53 @@ describe('WorkflowCard', () => {
 				return text.includes('|') && text.trim() !== '|';
 			});
 			expect(embedsDivider).toBe(false);
+		});
+	});
+
+	describe('compact mode', () => {
+		it('should render single-row compact card with title, dependencies, published badge and actions', () => {
+			const data = createWorkflow({
+				name: 'Very Long Workflow Name That Should Truncate Cleanly',
+				activeVersionId: 'v1',
+				tags: [{ id: 'tag-1', name: 'Tag 1' }],
+			});
+			const dependencies = useDependencies();
+			vi.spyOn(dependencies, 'hasDependencies').mockReturnValue(true);
+
+			const { getByTestId, queryByTestId, container } = renderComponent({
+				props: {
+					data,
+					compact: true,
+					showOwnershipBadge: true,
+				},
+			});
+
+			const card = getByTestId('workflow-card');
+			expect(card.className).toContain('cardCompact');
+			expect(getByTestId('workflow-card-name')).toHaveTextContent(data.name);
+			expect(getByTestId('workflow-card-publish-indicator')).toBeInTheDocument();
+			expect(getByTestId('workflow-card-actions')).toBeInTheDocument();
+			expect(queryByTestId('workflow-card-tags')).not.toBeInTheDocument();
+			expect(container.querySelector('[class*="cardDescription"]')).not.toBeInTheDocument();
+		});
+
+		it('should keep standard multi-row card when compact is false', () => {
+			const data = createWorkflow({
+				activeVersionId: 'v1',
+				tags: [{ id: 'tag-1', name: 'Tag 1' }],
+			});
+
+			const { getByTestId, container } = renderComponent({
+				props: {
+					data,
+					compact: false,
+				},
+			});
+
+			const card = getByTestId('workflow-card');
+			expect(card.className).not.toContain('cardCompact');
+			expect(getByTestId('workflow-card-tags')).toBeInTheDocument();
+			expect(container.querySelector('[class*="cardDescription"]')).toBeInTheDocument();
 		});
 	});
 });
