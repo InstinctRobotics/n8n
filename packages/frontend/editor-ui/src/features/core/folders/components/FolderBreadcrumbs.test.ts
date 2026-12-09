@@ -11,6 +11,7 @@ import { useProjectsStore } from '@/features/collaboration/projects/projects.sto
 import { ProjectTypes, type Project } from '@/features/collaboration/projects/projects.types';
 import { useFoldersStore } from '../folders.store';
 import type { IUser } from 'n8n-workflow';
+import { resetEmbedMode } from '@/app/composables/useEmbedMode';
 
 vi.mock('vue-router', async (importOriginal) => ({
 	...(await importOriginal()),
@@ -161,5 +162,55 @@ describe('FolderBreadcrumbs', () => {
 		expect(getByTestId('home-project')).toBeVisible();
 		// Should NOT show any folder breadcrumbs in shared context (even though folder has parent)
 		expect(queryAllByTestId('breadcrumbs-item')).toHaveLength(0);
+	});
+
+	describe('embed mode', () => {
+		const originalTopDescriptor = Object.getOwnPropertyDescriptor(window, 'top');
+
+		afterEach(() => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			window.history.replaceState({}, '', '/');
+			if (originalTopDescriptor) {
+				Object.defineProperty(window, 'top', originalTopDescriptor);
+			}
+		});
+
+		it('should hide project breadcrumb and locked root folder in embed mode', () => {
+			Object.defineProperty(window, 'top', {
+				configurable: true,
+				get: () => ({}),
+			});
+			window.history.replaceState({}, '', '/?raptEmbed=1&raptProject=1&raptFolder=1');
+
+			const { queryByTestId } = renderComponent({
+				props: {
+					currentFolder: TEST_FOLDER,
+				},
+			});
+
+			expect(queryByTestId('home-project')).not.toBeInTheDocument();
+			expect(queryByTestId('breadcrumbs-item')).not.toBeInTheDocument();
+		});
+
+		it('should show child folder without project breadcrumb or ancestors above locked folder', () => {
+			Object.defineProperty(window, 'top', {
+				configurable: true,
+				get: () => ({}),
+			});
+			window.history.replaceState({}, '', '/?raptEmbed=1&raptProject=1&raptFolder=1');
+			foldersStore.getCachedFolder.mockReturnValue(TEST_FOLDER);
+
+			const { queryByTestId, queryAllByTestId } = renderComponent({
+				props: {
+					currentFolder: TEST_FOLDER_CHILD,
+					visibleLevels: 2,
+				},
+			});
+
+			expect(queryByTestId('home-project')).not.toBeInTheDocument();
+			expect(queryAllByTestId('breadcrumbs-item')).toHaveLength(1);
+			expect(queryByTestId('ellipsis')).not.toBeInTheDocument();
+		});
 	});
 });
