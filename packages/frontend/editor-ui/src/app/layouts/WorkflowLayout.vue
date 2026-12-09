@@ -16,6 +16,7 @@ import AppSidebar from '@/app/components/app/AppSidebar.vue';
 import LogsPanel from '@/features/execution/logs/components/LogsPanel.vue';
 import LoadingView from '@/app/views/LoadingView.vue';
 import { useSettingsStore } from '@n8n/stores/settings.store';
+import { useEmbedMode } from '@/app/composables/useEmbedMode';
 
 const { layoutProps } = useLayoutProps();
 const assistantStore = useAssistantStore();
@@ -23,6 +24,7 @@ const chatHubPanelStore = useChatHubPanelStore();
 const pushConnectionStore = usePushConnectionStore();
 const settingsStore = useSettingsStore();
 const isCanvasOnly = settingsStore.isCanvasOnly;
+const { isEmbedMode } = useEmbedMode();
 
 const {
 	isLoading,
@@ -87,7 +89,7 @@ onBeforeUnmount(() => {
 		<template #header>
 			<AppHeader />
 		</template>
-		<template v-if="!isCanvasOnly" #sidebar>
+		<template v-if="!isCanvasOnly && !isEmbedMode" #sidebar>
 			<AppSidebar />
 		</template>
 		<!-- Gate on a non-null document store, not just isLoading: during a load/switch the

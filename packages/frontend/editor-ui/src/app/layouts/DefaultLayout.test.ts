@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createComponentRenderer } from '@/__tests__/render';
 import DefaultLayout from './DefaultLayout.vue';
+import { resetEmbedMode } from '@/app/composables/useEmbedMode';
 
 const renderComponent = createComponentRenderer(DefaultLayout, {
 	global: {
@@ -103,5 +104,37 @@ describe('DefaultLayout', () => {
 		});
 		expect(getByTestId('app-sidebar')).toBeInTheDocument();
 		expect(getByText('Main Content Area')).toBeInTheDocument();
+	});
+
+	describe('embed mode', () => {
+		const originalTopDescriptor = Object.getOwnPropertyDescriptor(window, 'top');
+
+		beforeEach(() => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			window.history.replaceState({}, '', '/');
+		});
+
+		afterEach(() => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			window.history.replaceState({}, '', '/');
+			if (originalTopDescriptor) {
+				Object.defineProperty(window, 'top', originalTopDescriptor);
+			}
+		});
+
+		it('should not mount AppSidebar when embed mode is active', () => {
+			Object.defineProperty(window, 'top', {
+				configurable: true,
+				get: () => ({}),
+			});
+			window.history.replaceState({}, '', '/?raptEmbed=1&raptProject=proj-1');
+
+			const { container, queryByTestId } = renderComponent();
+
+			expect(container.querySelector('aside#sidebar')).not.toBeInTheDocument();
+			expect(queryByTestId('app-sidebar')).not.toBeInTheDocument();
+		});
 	});
 });
