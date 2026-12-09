@@ -93,6 +93,14 @@ function getQueryParam(source: EmbedQuerySource, key: string): string | undefine
 	return normalizeQueryValue(source[key]);
 }
 
+function hasEmbedQueryParams(source: EmbedQuerySource): boolean {
+	return (
+		getQueryParam(source, EMBED_QUERY_PARAM) !== undefined ||
+		getQueryParam(source, EMBED_PROJECT_QUERY_PARAM) !== undefined ||
+		getQueryParam(source, EMBED_FOLDER_QUERY_PARAM) !== undefined
+	);
+}
+
 function clearStoredEmbedState(): void {
 	safeRemoveSessionItem(EMBED_MODE_STORAGE_KEY);
 	safeRemoveSessionItem(EMBED_PROJECT_STORAGE_KEY);
@@ -109,7 +117,9 @@ function resolveEmbedState(query?: EmbedQuerySource): EmbedModeState {
 	}
 
 	const querySource: EmbedQuerySource =
-		query ?? (typeof window !== 'undefined' ? window.location.search : '');
+		query !== undefined && hasEmbedQueryParams(query)
+			? query
+			: (typeof window !== 'undefined' ? window.location.search : '');
 
 	const urlEmbed = getQueryParam(querySource, EMBED_QUERY_PARAM);
 	const urlProject = getQueryParam(querySource, EMBED_PROJECT_QUERY_PARAM);

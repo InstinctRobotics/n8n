@@ -21,6 +21,9 @@ import * as init from '@/app/init';
 import { middleware } from '@/app/utils/rbac/middleware';
 import { resetEmbedMode } from '@/app/composables/useEmbedMode';
 import { useWorkflowsListStore } from '@/app/stores/workflowsList.store';
+import { useProjectsStore } from '@/features/collaboration/projects/projects.store';
+import * as projectsApi from '@/features/collaboration/projects/projects.api';
+import { ProjectTypes } from '@/features/collaboration/projects/projects.types';
 import type { IWorkflowDb } from '@/Interface';
 
 const App = {
@@ -457,18 +460,53 @@ describe('router', () => {
 	describe('embed mode route guard', () => {
 		const originalTopDescriptor = Object.getOwnPropertyDescriptor(window, 'top');
 
-		beforeEach(() => {
+		beforeEach(async () => {
 			sessionStorage.clear();
 			resetEmbedMode();
 			Object.defineProperty(window, 'top', {
 				configurable: true,
 				get: () => ({}),
 			});
+			// Earlier session-expiry tests log out currentUser while leaving usersStore.initialized = true.
+			await useUsersStore().loginWithCookie();
+			vi.spyOn(projectsApi, 'getProject').mockResolvedValue({
+				id: 'proj-1',
+				name: 'Project 1',
+				type: ProjectTypes.Team,
+				icon: null,
+				relations: [],
+				scopes: [],
+				rolesManaged: false,
+				createdAt: '',
+				updatedAt: '',
+			});
+			useProjectsStore().myProjects = [
+				{
+					id: 'proj-1',
+					name: 'Project 1',
+					type: ProjectTypes.Team,
+					icon: null,
+					role: 'project:admin',
+					createdAt: '',
+					updatedAt: '',
+				},
+				{
+					id: 'proj-2',
+					name: 'Project 2',
+					type: ProjectTypes.Team,
+					icon: null,
+					role: 'project:admin',
+					createdAt: '',
+					updatedAt: '',
+				},
+			];
 		});
 
 		afterEach(async () => {
 			sessionStorage.clear();
 			resetEmbedMode();
+			useProjectsStore().myProjects = [];
+			useProjectsStore().setCurrentProject(null);
 			if (originalTopDescriptor) {
 				Object.defineProperty(window, 'top', originalTopDescriptor);
 			}
