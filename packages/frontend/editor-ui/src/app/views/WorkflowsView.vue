@@ -90,6 +90,7 @@ import {
 } from '@/features/collaboration/projects/projects.types';
 import type { PathItem } from '@n8n/design-system';
 import { useI18n } from '@n8n/i18n';
+import { EMBED_PAGE_SIZE, useEmbedMode } from '@/app/composables/useEmbedMode';
 import { getResourcePermissions } from '@n8n/permissions';
 import { createEventBus } from '@n8n/utils/event-bus';
 import debounce from 'lodash/debounce';
@@ -178,6 +179,7 @@ const { next: nextFetch } = useLatestFetch();
 const { fetchDependencyCounts } = useDependencies();
 const { readOnlyEnv, projectPermissions } = useWorkflowsEmptyState();
 const { hasKnownInstanceContent } = useEmptyStateDetection();
+const { isEmbedMode, lockedProjectId, lockedFolderId } = useEmbedMode();
 const emptinessResolved = ref(false);
 
 // Pinia state persists across in-app navigation, so any already-known content
@@ -221,7 +223,7 @@ const resourcesListLayoutRef = useTemplateRef('resourcesListLayout');
 const workflowsAndFolders = ref<WorkflowListResource[]>([]);
 
 const currentPage = ref(1);
-const pageSize = ref(DEFAULT_WORKFLOW_PAGE_SIZE);
+const pageSize = ref(isEmbedMode.value ? EMBED_PAGE_SIZE : DEFAULT_WORKFLOW_PAGE_SIZE);
 const currentSort = ref('updatedAt:desc');
 
 const currentFolderId = ref<string | null>(null);
@@ -333,6 +335,14 @@ const currentFolderParent = computed(() => {
 });
 
 const showMainBreadcrumbs = computed(() => {
+	if (isEmbedMode.value) {
+		const atLockedRoot = lockedFolderId.value
+			? !currentFolderId.value || currentFolderId.value === lockedFolderId.value
+			: !currentFolderId.value;
+		if (atLockedRoot) {
+			return false;
+		}
+	}
 	return showFolders.value && (!currentFolderId.value || currentFolder.value !== null);
 });
 
@@ -647,16 +657,30 @@ watch([() => route.params?.projectId, () => route.name], async () => {
 	}
 });
 
+const getEffectiveProjectId = (): string | undefined => {
+	if (isEmbedMode.value && lockedProjectId.value) return lockedProjectId.value;
+	return route.params?.projectId as string | undefined;
+};
+
+const getEffectiveFolderId = (): string | undefined => {
+	return (
+		(route.params?.folderId as string) ||
+		(isEmbedMode.value ? (lockedFolderId.value ?? undefined) : undefined)
+	);
+};
+
 watch(
 	() => route.params?.folderId,
 	async (newVal) => {
-		currentFolderId.value = newVal as string;
+		currentFolderId.value = isEmbedMode.value
+			? ((newVal as string | undefined) ?? lockedFolderId.value)
+			: (newVal as string);
 		filters.value.search = '';
 		saveFiltersOnQueryString();
 		await Promise.all([
 			fetchWorkflows(),
 			foldersStore.fetchTotalWorkflowsAndFoldersCount(
-				route.params.projectId as string | undefined,
+				getEffectiveProjectId(),
 				currentFolderId.value ?? undefined,
 			),
 		]);
@@ -672,8 +696,8 @@ const refreshWorkflows = async () => {
 	await Promise.all([
 		fetchWorkflows(),
 		foldersStore.fetchTotalWorkflowsAndFoldersCount(
-			route.params.projectId as string | undefined,
-			currentFolderId.value ?? undefined,
+			getEffectiveProjectId(),
+			currentFolderId.value ?? getEffectiveFolderId(),
 		),
 	]);
 };
@@ -799,7 +823,9 @@ const initialize = async () => {
 		loading.value = true;
 		await setFiltersFromQueryString();
 
-		currentFolderId.value = route.params.folderId as string | null;
+		currentFolderId.value = isEmbedMode.value
+			? ((route.params.folderId as string | null) ?? lockedFolderId.value)
+			: (route.params.folderId as string | null);
 
 		// Fetched in parallel to avoid a second round-trip on first run
 		const emptinessUnknown = projectPages.isOverviewSubPage && !hasKnownInstanceContent.value;
@@ -809,7 +835,7 @@ const initialize = async () => {
 			workflowsListStore.fetchActiveWorkflows(),
 			usageStore.getLicenseInfo(),
 			foldersStore.fetchTotalWorkflowsAndFoldersCount(
-				route.params.projectId as string | undefined,
+				getEffectiveProjectId(),
 				currentFolderId.value ?? undefined,
 			),
 			...(emptinessUnknown ? [fetchEmptyStateData()] : []),
@@ -853,9 +879,9 @@ const fetchWorkflows = async () => {
 		loading.value = true;
 	}, 300);
 
-	const routeProjectId = route.params?.projectId as string | undefined;
+	const routeProjectId = getEffectiveProjectId();
 	const homeProjectFilter = filters.value.homeProject || undefined;
-	const parentFolder = (route.params?.folderId as string) || undefined;
+	const parentFolder = getEffectiveFolderId();
 
 	const tags = filters.value.tags.length
 		? filters.value.tags.map((tagId) => tagsStore.tagsById[tagId]?.name)
@@ -919,17 +945,24 @@ const fetchWorkflows = async () => {
 
 		// Toggle ownership cards visibility only after we have fetched the workflows
 		showCardsBadge.value =
-			projectPages.isOverviewSubPage ||
-			projectPages.isSharedSubPage ||
-			filters.value.search !== '' ||
-			filters.value.tags.length > 0;
+			!isEmbedMode.value &&
+			(projectPages.isOverviewSubPage ||
+				projectPages.isSharedSubPage ||
+				filters.value.search !== '' ||
+				filters.value.tags.length > 0);
 
 		return fetchedResources;
 	} catch (error) {
 		if (!isCurrent()) return [];
 		toast.showError(error, i18n.baseText('workflows.list.error.fetching'));
 		// redirect to the project page if the folder is not found
-		void router.push({ name: VIEWS.PROJECTS_FOLDERS, params: { projectId: routeProjectId } });
+		void router.push({
+			name: VIEWS.PROJECTS_FOLDERS,
+			params: {
+				projectId: isEmbedMode.value ? (lockedProjectId.value ?? routeProjectId) : routeProjectId,
+				...(isEmbedMode.value && lockedFolderId.value ? { folderId: lockedFolderId.value } : {}),
+			},
+		});
 		return [];
 	} finally {
 		delayedLoading.cancel();
@@ -949,6 +982,10 @@ const getParentFolderId = (routeId?: string) => {
 	// If parentFolder is defined in route, use it
 	if (routeId !== null && routeId !== undefined) {
 		return routeId;
+	}
+
+	if (isEmbedMode.value && lockedFolderId.value) {
+		return lockedFolderId.value;
 	}
 
 	// If we're on overview/shared page or searching, don't filter by parent folder
@@ -990,7 +1027,7 @@ const setPaginationAndSort = async (payload: SortingAndPaginationUpdates) => {
 		currentPage.value = payload.page;
 	}
 	if (payload.pageSize) {
-		pageSize.value = payload.pageSize;
+		pageSize.value = isEmbedMode.value ? EMBED_PAGE_SIZE : payload.pageSize;
 	}
 	if (payload.sort) {
 		currentSort.value =
@@ -2197,13 +2234,13 @@ const onNameSubmit = async (name: string) => {
 		resource-key="workflows"
 		type="list-paginated"
 		:resources="workflowListResources"
-		:type-props="{ itemSize: 80 }"
+		:type-props="{ itemSize: isEmbedMode ? 48 : 80 }"
 		:shareable="isShareable"
 		:initialize="initialize"
 		:disabled="readOnlyEnv || !projectPermissions.workflow.create"
 		:loading="false"
 		:resources-refreshing="loading"
-		:custom-page-size="DEFAULT_WORKFLOW_PAGE_SIZE"
+		:custom-page-size="isEmbedMode ? EMBED_PAGE_SIZE : DEFAULT_WORKFLOW_PAGE_SIZE"
 		:total-items="workflowsListStore.totalWorkflowCount"
 		:dont-perform-sorting-and-filtering="true"
 		:has-empty-state="foldersStore.totalWorkflowCount === 0 && !currentFolderId"
@@ -2436,6 +2473,7 @@ const onNameSubmit = async (name: string) => {
 					:is-mcp-module-active="mcpModuleActive"
 					:can-manage-instance-mcp="canManageInstanceMcp"
 					:is-workflow-card-mcp-toggle-enabled="isWorkflowCardMcpToggleEnabled"
+					:compact="isEmbedMode"
 					@click:tag="onClickTag"
 					@workflow:deleted="refreshWorkflows"
 					@workflow:archived="refreshWorkflows"

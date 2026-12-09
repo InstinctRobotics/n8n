@@ -35,6 +35,7 @@ import { useUIStore } from '@/app/stores/ui.store';
 import { useWorkflowsStore } from '@/app/stores/workflows.store';
 import { useWorkflowsListStore } from '@/app/stores/workflowsList.store';
 import { WorkflowDocumentStoreKey } from '@/app/constants/injectionKeys';
+import { useEmbedMode } from '@/app/composables/useEmbedMode';
 
 const props = defineProps<{
 	id: IWorkflowDb['id'];
@@ -65,6 +66,17 @@ const toast = useToast();
 const documentTitle = useDocumentTitle();
 const workflowId = useInjectWorkflowId();
 const workflowDocumentStore = inject(WorkflowDocumentStoreKey, null);
+const { isEmbedMode, lockedFolderId } = useEmbedMode();
+
+const showPathSeparator = computed(() => {
+	if (!isEmbedMode.value) {
+		return true;
+	}
+	return Boolean(
+		currentFolderForBreadcrumbs.value &&
+			(!lockedFolderId.value || currentFolderForBreadcrumbs.value.id !== lockedFolderId.value),
+	);
+});
 
 const actionsMenuRef = useTemplateRef<InstanceType<typeof ActionsDropdownMenu>>('actionsMenu');
 
@@ -348,7 +360,7 @@ onBeforeUnmount(() => {
 			>
 				<template #append>
 					<span
-						v-if="projectsStore.currentProject ?? projectsStore.personalProject"
+						v-if="(projectsStore.currentProject ?? projectsStore.personalProject) && showPathSeparator"
 						:class="$style['path-separator']"
 						>/</span
 					>

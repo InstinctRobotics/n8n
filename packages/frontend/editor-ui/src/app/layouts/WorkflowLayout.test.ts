@@ -1,8 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createComponentRenderer } from '@/__tests__/render';
 import WorkflowLayout from './WorkflowLayout.vue';
 import { computed, ref, shallowRef } from 'vue';
 import { createTestingPinia } from '@pinia/testing';
+import { resetEmbedMode } from '@/app/composables/useEmbedMode';
 
 vi.mock('vue-router', async (importOriginal) => {
 	const actual = (await importOriginal()) as object;
@@ -248,5 +249,31 @@ describe('WorkflowLayout', () => {
 
 		expect(queryByTestId('loading-view')).not.toBeInTheDocument();
 		expect(getByText('Workflow Content')).toBeInTheDocument();
+	});
+
+	describe('embed mode', () => {
+		const originalTopDescriptor = Object.getOwnPropertyDescriptor(window, 'top');
+
+		afterEach(() => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			window.history.replaceState({}, '', '/');
+			if (originalTopDescriptor) {
+				Object.defineProperty(window, 'top', originalTopDescriptor);
+			}
+		});
+
+		it('should not mount AppSidebar when embed mode is active', () => {
+			Object.defineProperty(window, 'top', {
+				configurable: true,
+				get: () => ({}),
+			});
+			window.history.replaceState({}, '', '/workflow/wf-1?raptEmbed=1&raptProject=proj-1');
+
+			const { container, queryByTestId } = renderComponent();
+
+			expect(container.querySelector('aside#sidebar')).not.toBeInTheDocument();
+			expect(queryByTestId('app-sidebar')).not.toBeInTheDocument();
+		});
 	});
 });

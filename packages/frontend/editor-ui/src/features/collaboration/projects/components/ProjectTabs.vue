@@ -13,6 +13,7 @@ import { N8nTabs } from '@n8n/design-system';
 import { useProjectsStore } from '../projects.store';
 import { ProjectTypes } from '../projects.types';
 import { useTelemetry } from '@n8n/composables/useTelemetry';
+import { useEmbedMode } from '@/app/composables/useEmbedMode';
 type Props = {
 	showSettings?: boolean;
 	showExecutions?: boolean;
@@ -31,6 +32,7 @@ const locale = useI18n();
 const route = useRoute();
 const projectStore = useProjectsStore();
 const telemetry = useTelemetry();
+const { isEmbedMode, lockedFolderId } = useEmbedMode();
 
 const selectedTab = ref<RouteRecordName | null | undefined>('');
 
@@ -91,10 +93,11 @@ const createTab = (
 	label: BaseTextKey,
 	routeKey: string,
 	routes: Record<string, { name: RouteRecordName; params?: Record<string, string | number> }>,
+	tabValue?: RouteRecordName,
 ): TabOptions<string> => {
 	return {
 		label: locale.baseText(label),
-		value: routes[routeKey].name as string,
+		value: (tabValue ?? routes[routeKey].name) as string,
 		to: routes[routeKey],
 	};
 };
@@ -102,8 +105,15 @@ const createTab = (
 // Generate the tabs configuration
 const options = computed<Array<TabOptions<string>>>(() => {
 	const routes = getRouteConfigs();
+	const workflowsRouteConfig =
+		projectId.value && isEmbedMode.value && lockedFolderId.value
+			? {
+					name: VIEWS.PROJECTS_FOLDERS,
+					params: { projectId: projectId.value, folderId: lockedFolderId.value },
+				}
+			: routes.workflows;
 	const tabs = [
-		createTab('mainSidebar.workflows', 'workflows', routes),
+		createTab('mainSidebar.workflows', 'workflows', { ...routes, workflows: workflowsRouteConfig }, routes.workflows.name),
 		createTab('mainSidebar.credentials', 'credentials', routes),
 	];
 

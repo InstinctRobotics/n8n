@@ -5,6 +5,9 @@ import ProjectTabs from './ProjectTabs.vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { useProjectsStore } from '../projects.store';
 import type { Project } from '../projects.types';
+import { VIEWS } from '@/app/constants';
+import { resetEmbedMode } from '@/app/composables/useEmbedMode';
+import { useRoute } from 'vue-router';
 
 vi.mock('vue-router', async () => {
 	const actual = await vi.importActual('vue-router');
@@ -139,5 +142,55 @@ describe('ProjectTabs', () => {
 
 		const tabValues = getTabValuesInOrder(container);
 		expect(tabValues[tabValues.length - 1]).toBe('agents');
+	});
+
+	describe('embed mode', () => {
+		const originalTopDescriptor = Object.getOwnPropertyDescriptor(window, 'top');
+		const renderWithLink = createComponentRenderer(ProjectTabs, {
+			global: {
+				stubs: {
+					RouterLink: {
+						props: ['to'],
+						template: '<a :data-to="JSON.stringify(to)"><slot /></a>',
+					},
+				},
+			},
+		});
+
+		beforeEach(() => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			window.history.replaceState({}, '', '/');
+		});
+
+		afterEach(() => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			window.history.replaceState({}, '', '/');
+			const route = useRoute();
+			delete (route.params as Record<string, unknown>).projectId;
+			if (originalTopDescriptor) {
+				Object.defineProperty(window, 'top', originalTopDescriptor);
+			}
+		});
+
+		it('should point Workflows tab to locked folder when embed mode has raptFolder', () => {
+			Object.defineProperty(window, 'top', {
+				configurable: true,
+				get: () => ({}),
+			});
+			window.history.replaceState({}, '', '/?raptEmbed=1&raptProject=proj-1&raptFolder=folder-1');
+			const route = useRoute();
+			(route.params as Record<string, unknown>).projectId = 'proj-1';
+
+			const { getByTestId } = renderWithLink();
+			const workflowsTabLink = getByTestId(`tab-${VIEWS.PROJECTS_WORKFLOWS}`).querySelector('a');
+			const to = JSON.parse(workflowsTabLink?.getAttribute('data-to') ?? '{}');
+
+			expect(to).toEqual({
+				name: VIEWS.PROJECTS_FOLDERS,
+				params: { projectId: 'proj-1', folderId: 'folder-1' },
+			});
+		});
 	});
 });

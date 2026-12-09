@@ -12,6 +12,7 @@ import type { DataTableResource } from '@/features/core/dataTable/types';
 import { useDataTableStore } from '@/features/core/dataTable/dataTable.store';
 import type { Mock } from 'vitest';
 import { type Project } from '@/features/collaboration/projects/projects.types';
+import { resetEmbedMode } from '@/app/composables/useEmbedMode';
 
 vi.mock('@/features/collaboration/projects/composables/useProjectPages', () => ({
 	useProjectPages: vi.fn().mockReturnValue({
@@ -365,6 +366,37 @@ describe('DataTableView', () => {
 				{ name: undefined, projectId: undefined },
 				'updatedAt:desc',
 			);
+		});
+	});
+
+	describe('embed mode', () => {
+		const originalTopDescriptor = Object.getOwnPropertyDescriptor(window, 'top');
+
+		afterEach(() => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			window.history.replaceState({}, '', '/');
+			if (originalTopDescriptor) {
+				Object.defineProperty(window, 'top', originalTopDescriptor);
+			}
+		});
+
+		it('should render data tables cleanly with ProjectHeader and compact controls in embed mode', async () => {
+			Object.defineProperty(window, 'top', {
+				configurable: true,
+				get: () => ({}),
+			});
+			window.history.replaceState({}, '', '/?raptEmbed=1&raptProject=1');
+			dataTableStore.dataTables = [TEST_DATA_TABLE];
+			dataTableStore.totalCount = 1;
+
+			const { getByTestId, queryByTestId } = renderComponent({ pinia });
+			await waitAllPromises();
+
+			expect(queryByTestId('project-name')).not.toBeInTheDocument();
+			expect(getByTestId('project-header-embed-controls')).toBeInTheDocument();
+			expect(getByTestId('resources-list-embed-controls')).toBeInTheDocument();
+			expect(getByTestId('add-resource-dataTable')).toBeInTheDocument();
 		});
 	});
 });
