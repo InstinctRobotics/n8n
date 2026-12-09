@@ -911,6 +911,12 @@ const tags = computed(
 	align-items: center;
 	min-height: 44px;
 	padding: var(--spacing--2xs) var(--spacing--sm);
+	border-radius: calc(var(--radius--lg) + 3px);
+
+	@supports (corner-shape: squircle) {
+		/* stylelint-disable-next-line scss/property-no-unknown */
+		corner-shape: squircle;
+	}
 
 	:global([data-test-id='card-content']) {
 		min-width: 0;
