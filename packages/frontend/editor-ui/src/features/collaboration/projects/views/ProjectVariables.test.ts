@@ -682,8 +682,14 @@ describe('ProjectVariables', () => {
 				createdAt: '',
 				updatedAt: '',
 			});
-			window.history.replaceState({}, '', '/projects/personal-project-id/variables?raptEmbed=1&raptProject=personal-project-id');
-			await router.push('/projects/personal-project-id/variables?raptEmbed=1&raptProject=personal-project-id');
+			window.history.replaceState(
+				{},
+				'',
+				'/projects/personal-project-id/variables?raptEmbed=1&raptProject=personal-project-id',
+			);
+			await router.push(
+				'/projects/personal-project-id/variables?raptEmbed=1&raptProject=personal-project-id',
+			);
 
 			userWithPrivileges([
 				{

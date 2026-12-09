@@ -781,7 +781,9 @@ describe('embed mode', () => {
 			configurable: true,
 			get: () => ({}),
 		});
-		await router.push('/proj-1/folders/folder-1?raptEmbed=1&raptProject=proj-1&raptFolder=folder-1');
+		await router.push(
+			'/proj-1/folders/folder-1?raptEmbed=1&raptProject=proj-1&raptFolder=folder-1',
+		);
 		await router.isReady();
 		window.history.replaceState(
 			{},

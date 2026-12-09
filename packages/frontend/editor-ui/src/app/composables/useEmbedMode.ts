@@ -71,7 +71,9 @@ function safeRemoveSessionItem(key: string): void {
 	}
 }
 
-function normalizeQueryValue(value: LocationQueryValue | LocationQueryValue[] | undefined): string | undefined {
+function normalizeQueryValue(
+	value: LocationQueryValue | LocationQueryValue[] | undefined,
+): string | undefined {
 	if (value === undefined) {
 		return undefined;
 	}
@@ -119,7 +121,9 @@ function resolveEmbedState(query?: EmbedQuerySource): EmbedModeState {
 	const querySource: EmbedQuerySource =
 		query !== undefined && hasEmbedQueryParams(query)
 			? query
-			: (typeof window !== 'undefined' ? window.location.search : '');
+			: typeof window !== 'undefined'
+				? window.location.search
+				: '';
 
 	const urlEmbed = getQueryParam(querySource, EMBED_QUERY_PARAM);
 	const urlProject = getQueryParam(querySource, EMBED_PROJECT_QUERY_PARAM);
@@ -186,7 +190,8 @@ function resolveEmbedState(query?: EmbedQuerySource): EmbedModeState {
 		}
 	} else {
 		const storedProject = safeGetSessionItem(EMBED_PROJECT_STORAGE_KEY);
-		lockedProjectId = storedProject && storedProject.trim().length > 0 ? storedProject.trim() : null;
+		lockedProjectId =
+			storedProject && storedProject.trim().length > 0 ? storedProject.trim() : null;
 
 		if (urlFolder !== undefined) {
 			lockedFolderId = urlFolder.trim().length > 0 ? urlFolder.trim() : null;

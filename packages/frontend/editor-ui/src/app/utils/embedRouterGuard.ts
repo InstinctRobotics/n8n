@@ -75,7 +75,8 @@ function getLockedTargetRoute(embedState: EmbedModeState): RouteLocationRaw {
 
 function treeContainsFolder(items: FolderTreeResponseItem[], targetId: string): boolean {
 	return items.some(
-		(item) => item.id === targetId || (item.children ? treeContainsFolder(item.children, targetId) : false),
+		(item) =>
+			item.id === targetId || (item.children ? treeContainsFolder(item.children, targetId) : false),
 	);
 }
 
@@ -179,7 +180,8 @@ export async function resolveEmbedNavigationGuard(
 
 	if (WORKFLOW_SCOPED_VIEWS.has(routeName)) {
 		if (routeName === VIEWS.WORKFLOW && to.query.new === 'true') {
-			const queryProjectId = typeof to.query.projectId === 'string' ? to.query.projectId : undefined;
+			const queryProjectId =
+				typeof to.query.projectId === 'string' ? to.query.projectId : undefined;
 			if (queryProjectId !== lockedProjectId) {
 				return getLockedTargetRoute(embedState);
 			}

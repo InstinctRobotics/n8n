@@ -545,7 +545,9 @@ describe('router', () => {
 				homeProject: { id: 'proj-other', name: 'Other', type: 'team' },
 			} as IWorkflowDb);
 
-			await router.push('/projects/proj-1/folders/folder-1/workflows?raptEmbed=1&raptProject=proj-1&raptFolder=folder-1');
+			await router.push(
+				'/projects/proj-1/folders/folder-1/workflows?raptEmbed=1&raptProject=proj-1&raptFolder=folder-1',
+			);
 			await router.push('/workflow/wf-other');
 
 			expect(router.currentRoute.value.name).toBe(VIEWS.PROJECTS_FOLDERS);

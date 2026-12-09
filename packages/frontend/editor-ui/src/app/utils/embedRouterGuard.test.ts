@@ -171,9 +171,7 @@ describe('resolveEmbedNavigationGuard', () => {
 		window.history.replaceState({}, '', '/?raptEmbed=1&raptProject=proj-1&raptFolder=folder-1');
 
 		const foldersStore = useFoldersStore();
-		foldersStore.cacheFolders([
-			{ id: 'folder-child', name: 'Child', parentFolder: 'folder-1' },
-		]);
+		foldersStore.cacheFolders([{ id: 'folder-child', name: 'Child', parentFolder: 'folder-1' }]);
 
 		await expect(
 			resolveEmbedNavigationGuard(
@@ -185,7 +183,11 @@ describe('resolveEmbedNavigationGuard', () => {
 		).resolves.toBeNull();
 
 		vi.spyOn(foldersStore, 'getFolderPath').mockResolvedValue([
-			{ id: 'other-root', name: 'Other', children: [{ id: 'other-folder', name: 'Other Child', children: [] }] },
+			{
+				id: 'other-root',
+				name: 'Other',
+				children: [{ id: 'other-folder', name: 'Other Child', children: [] }],
+			},
 		]);
 
 		const blocked = await resolveEmbedNavigationGuard(

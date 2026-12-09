@@ -658,10 +658,8 @@ watch([() => route.params?.projectId, () => route.name], async () => {
 });
 
 const getEffectiveProjectId = (): string | undefined => {
-	return (
-		(isEmbedMode.value ? (lockedProjectId.value ?? undefined) : undefined) ??
-		(route.params?.projectId as string | undefined)
-	);
+	if (isEmbedMode.value && lockedProjectId.value) return lockedProjectId.value;
+	return route.params?.projectId as string | undefined;
 };
 
 const getEffectiveFolderId = (): string | undefined => {
