@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useElementSize, useResizeObserver } from '@vueuse/core';
 import type { TabOptions, UserAction } from '@n8n/design-system';
@@ -31,6 +31,8 @@ import { useTelemetry } from '@n8n/composables/useTelemetry';
 import { useAgentTelemetry } from '@/features/agents/composables/useAgentTelemetry';
 import { useUsersStore } from '@n8n/stores/users.store';
 import { useFavoritesStore } from '@/app/stores/favorites.store';
+import { useEmbedMode } from '@/app/composables/useEmbedMode';
+import { EmbedToolbarTargetKey } from '@/app/constants/injectionKeys';
 
 const route = useRoute();
 const router = useRouter();
@@ -43,6 +45,25 @@ const telemetry = useTelemetry();
 const agentTelemetry = useAgentTelemetry();
 const usersStore = useUsersStore();
 const favoritesStore = useFavoritesStore();
+const { isEmbedMode } = useEmbedMode();
+const embedToolbarTarget = inject(EmbedToolbarTargetKey, null);
+const embedTabsTrailingRef = ref<HTMLElement | null>(null);
+
+watch(
+	embedTabsTrailingRef,
+	(el) => {
+		if (embedToolbarTarget) {
+			embedToolbarTarget.value = el;
+		}
+	},
+	{ immediate: true },
+);
+
+onBeforeUnmount(() => {
+	if (embedToolbarTarget) {
+		embedToolbarTarget.value = null;
+	}
+});
 
 const currentProjectId = computed(() => projectsStore.currentProject?.id);
 
@@ -478,7 +499,7 @@ const onSelect = (action: string, source: CreateSource) => {
 
 <template>
 	<div>
-		<div ref="projectHeaderRef" :class="$style.projectHeader">
+		<div v-if="!isEmbedMode" ref="projectHeaderRef" :class="$style.projectHeader">
 			<div :class="$style.projectDetails">
 				<ProjectIcon v-if="showProjectIcon" :icon="headerIcon" :border-less="true" size="medium" />
 				<div :class="$style.headerActions">
@@ -539,13 +560,48 @@ const onSelect = (action: string, source: CreateSource) => {
 			</div>
 		</div>
 		<slot></slot>
-		<div :class="$style.actions">
+		<div :class="[$style.actions, isEmbedMode && $style.actionsEmbed]">
 			<ProjectTabs
+				:class="$style.tabs"
 				:page-type="pageType"
 				:show-executions="!projectPages.isSharedSubPage"
-				:show-settings="showSettings"
+				:show-settings="showSettings && !isEmbedMode"
 				:additional-tabs="customProjectTabs"
 			/>
+			<div v-if="isEmbedMode" :class="$style.embedTrailing">
+				<div
+					ref="embedTabsTrailingRef"
+					:class="$style.embedFiltersTarget"
+					data-test-id="project-header-embed-controls"
+				/>
+				<div
+					v-if="route.name !== VIEWS.PROJECT_SETTINGS"
+					ref="headerActionsRef"
+					:class="[$style.headerActions]"
+				>
+					<N8nTooltip
+						:disabled="!sourceControlStore.preferences.branchReadOnly"
+						:content="i18n.baseText('readOnlyEnv.cantAdd.any')"
+					>
+						<div style="display: flex; gap: var(--spacing--xs); align-items: center">
+							<ReadyToRunButton :has-active-callouts="props.hasActiveCallouts" />
+							<ProjectCreateResource
+								data-test-id="add-resource-buttons"
+								:actions="menu"
+								:disabled="sourceControlStore.preferences.branchReadOnly"
+								@action="(action: string) => onSelect(action, 'dropdown')"
+							>
+								<N8nButton
+									:data-test-id="`add-resource-${selectedMainButtonType}`"
+									v-bind="mainButtonConfig"
+									size="medium"
+									@click="onSelect(selectedMainButtonType, 'button')"
+								/>
+							</ProjectCreateResource>
+						</div>
+					</N8nTooltip>
+				</div>
+			</div>
 		</div>
 	</div>
 </template>
@@ -565,6 +621,33 @@ const onSelect = (action: string, source: CreateSource) => {
 
 .actions {
 	padding: var(--spacing--2xs) 0 var(--spacing--xs);
+}
+
+.actionsEmbed {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing--xs);
+	flex-wrap: wrap;
+	padding: 0 0 var(--spacing--2xs);
+}
+
+.tabs {
+	min-width: 0;
+}
+
+.embedTrailing {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing--2xs);
+	margin-left: auto;
+	flex-shrink: 0;
+}
+
+.embedFiltersTarget {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing--3xs);
 }
 
 .projectDescriptionWrapper {

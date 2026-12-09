@@ -19,6 +19,7 @@ import { useProjectsStore } from '@/features/collaboration/projects/projects.sto
 import { useSourceControlStore } from '@/features/integrations/sourceControl.ee/sourceControl.store';
 import type { Project } from '@/features/collaboration/projects/projects.types';
 import type { SourceControlPreferences } from '@/features/integrations/sourceControl.ee/sourceControl.types';
+import { resetEmbedMode } from '@/app/composables/useEmbedMode';
 
 const router = createRouter({
 	history: createWebHistory(),
@@ -640,6 +641,44 @@ describe('ProjectVariables', () => {
 			// Scope column header should be visible - check for 4 columns (key, value, usage, scope)
 			const headerCells = container.querySelectorAll('thead th');
 			expect(headerCells.length).toBeGreaterThanOrEqual(4);
+		});
+	});
+
+	describe('embed mode', () => {
+		const originalTopDescriptor = Object.getOwnPropertyDescriptor(window, 'top');
+
+		afterEach(() => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			window.history.replaceState({}, '', '/');
+			if (originalTopDescriptor) {
+				Object.defineProperty(window, 'top', originalTopDescriptor);
+			}
+		});
+
+		it('should render variables datatable with compact controls and without project title', async () => {
+			Object.defineProperty(window, 'top', {
+				configurable: true,
+				get: () => ({}),
+			});
+			window.history.replaceState({}, '', '/projects/personal-project-id/variables?raptEmbed=1&raptProject=personal-project-id');
+			await router.push('/projects/personal-project-id/variables?raptEmbed=1&raptProject=personal-project-id');
+
+			userWithPrivileges([
+				{
+					id: '1',
+					key: 'EMBED_VAR',
+					value: 'value',
+				},
+			]);
+
+			const { findByTestId, queryByTestId, getByTestId } = renderComponent();
+
+			await findByTestId('resources-table');
+			expect(queryByTestId('project-name')).not.toBeInTheDocument();
+			expect(getByTestId('project-header-embed-controls')).toBeInTheDocument();
+			expect(getByTestId('resources-list-embed-controls')).toBeInTheDocument();
+			expect(getByTestId('add-resource-variable')).toBeInTheDocument();
 		});
 	});
 });

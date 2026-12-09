@@ -6,6 +6,8 @@ import type { Resource } from '@/Interface';
 import type router from 'vue-router';
 import { waitAllPromises } from '@/__tests__/utils';
 import type { ProjectSharingData } from '@/features/collaboration/projects/projects.types';
+import userEvent from '@testing-library/user-event';
+import { EMBED_PAGE_SIZE, resetEmbedMode } from '@/app/composables/useEmbedMode';
 
 const TEST_HOME_PROJECT: ProjectSharingData = vi.hoisted(() => ({
 	id: '1',
@@ -364,6 +366,88 @@ describe('ResourcesListLayout', () => {
 			expect(getByTestId('resources-list-search')).toBeInTheDocument();
 			expect(getByTestId('resources-list-sort')).toBeInTheDocument();
 			expect(getByTestId('resources-list-filters-trigger')).toBeInTheDocument();
+		});
+	});
+
+	describe('embed mode', () => {
+		const originalTopDescriptor = Object.getOwnPropertyDescriptor(window, 'top');
+
+		beforeEach(() => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			Object.defineProperty(window, 'top', {
+				configurable: true,
+				get: () => ({}),
+			});
+			window.history.replaceState({}, '', '/?raptEmbed=1&raptProject=1');
+		});
+
+		afterEach(() => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			window.history.replaceState({}, '', '/');
+			if (originalTopDescriptor) {
+				Object.defineProperty(window, 'top', originalTopDescriptor);
+			}
+		});
+
+		it('should force pageSize to 100 ignoring localStorage preferences', async () => {
+			const { emitted } = renderComponent({
+				props: {
+					resources: TEST_WORKFLOWS,
+					type: 'list-paginated',
+					totalItems: 2,
+				},
+			});
+			await waitAllPromises();
+
+			expect(emitted()['update:pagination-and-sort']).toBeTruthy();
+			expect(emitted()['update:pagination-and-sort'].pop()).toEqual([
+				{
+					pageSize: EMBED_PAGE_SIZE,
+					sort: TEST_LOCAL_STORAGE_VALUES.sort,
+				},
+			]);
+		});
+
+		it('should hide pagination when totalItems <= 100 and show paginator without total/sizes when > 100', async () => {
+			const { queryByTestId, rerender } = renderComponent({
+				props: {
+					resources: TEST_WORKFLOWS,
+					type: 'list-paginated',
+					totalItems: 50,
+				},
+			});
+			await waitAllPromises();
+
+			expect(queryByTestId('pagination')).not.toBeInTheDocument();
+
+			await rerender({ totalItems: 101 });
+			expect(queryByTestId('pagination')).toBeInTheDocument();
+			expect(queryByTestId('pagination-total')).not.toBeInTheDocument();
+			expect(queryByTestId('pagination-sizes')).not.toBeInTheDocument();
+		});
+
+		it('should render search and sort as icons that expand on click', async () => {
+			const { getByTestId, queryByTestId } = renderComponent({
+				props: {
+					resources: TEST_WORKFLOWS,
+					type: 'list-paginated',
+					totalItems: 2,
+				},
+			});
+			await waitAllPromises();
+
+			expect(getByTestId('resources-list-embed-controls')).toBeInTheDocument();
+			expect(queryByTestId('resources-list-search')).not.toBeInTheDocument();
+			expect(queryByTestId('resources-list-sort')).not.toBeInTheDocument();
+			expect(getByTestId('resources-list-filters-trigger')).toBeInTheDocument();
+
+			await userEvent.click(getByTestId('resources-list-search-toggle'));
+			expect(getByTestId('resources-list-search')).toBeInTheDocument();
+
+			await userEvent.click(getByTestId('resources-list-sort-toggle'));
+			expect(getByTestId('resources-list-sort')).toBeInTheDocument();
 		});
 	});
 });

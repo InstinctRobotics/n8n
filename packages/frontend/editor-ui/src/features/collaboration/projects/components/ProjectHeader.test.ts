@@ -17,6 +17,7 @@ import { useUIStore } from '@/app/stores/ui.store';
 import { useUsersStore } from '@n8n/stores/users.store';
 import { mock } from 'vitest-mock-extended';
 import type { IUser } from '@n8n/rest-api-client';
+import { resetEmbedMode } from '@/app/composables/useEmbedMode';
 
 const mockPush = vi.fn();
 vi.mock('vue-router', async () => {
@@ -688,6 +689,47 @@ describe('ProjectHeader', () => {
 			const { getByTestId } = renderComponent({ props: { mainButton: 'agent' } });
 
 			expect(getByTestId('add-resource-agent')).toBeDisabled();
+		});
+	});
+
+	describe('embed mode', () => {
+		const originalTopDescriptor = Object.getOwnPropertyDescriptor(window, 'top');
+
+		afterEach(() => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			window.history.replaceState({}, '', '/');
+			if (originalTopDescriptor) {
+				Object.defineProperty(window, 'top', originalTopDescriptor);
+			}
+		});
+
+		it('should hide project title/subtitle and keep creation buttons in the tabs row', () => {
+			Object.defineProperty(window, 'top', {
+				configurable: true,
+				get: () => ({}),
+			});
+			window.history.replaceState({}, '', '/?raptEmbed=1&raptProject=123');
+			route.params.projectId = '123';
+			projectsStore.currentProject = createTestProject({
+				id: '123',
+				name: 'My Embed Project',
+				scopes: ['workflow:create', 'folder:create', 'project:update'],
+			});
+
+			const { queryByTestId, getByTestId } = renderComponent();
+
+			expect(queryByTestId('project-name')).not.toBeInTheDocument();
+			expect(queryByTestId('project-subtitle')).not.toBeInTheDocument();
+			expect(getByTestId('add-resource-workflow')).toBeInTheDocument();
+			expect(getByTestId('add-resource-buttons')).toBeInTheDocument();
+			expect(getByTestId('project-header-embed-controls')).toBeInTheDocument();
+			expect(projectTabsSpy).toHaveBeenCalledWith(
+				expect.objectContaining({
+					'show-settings': false,
+				}),
+				null,
+			);
 		});
 	});
 });

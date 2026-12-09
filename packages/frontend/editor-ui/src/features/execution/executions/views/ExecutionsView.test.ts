@@ -9,6 +9,7 @@ import { useProjectsStore } from '@/features/collaboration/projects/projects.sto
 import { VIEWS } from '@/app/constants';
 import type { Project } from '@/features/collaboration/projects/projects.types';
 import type { IWorkflowDb } from '@/Interface';
+import { resetEmbedMode } from '@/app/composables/useEmbedMode';
 
 const push = vi.fn();
 const route = vi.hoisted(() => ({
@@ -126,5 +127,47 @@ describe('ExecutionsView', () => {
 		expect(workflowsListStore.fetchAllWorkflows).toHaveBeenCalledWith('project-1');
 		expect(workflowsListStore.hasFetchedAllWorkflows).toHaveBeenCalledWith('project-1');
 		expect(getByTestId('empty-resources-list')).toBeInTheDocument();
+	});
+
+	describe('embed mode', () => {
+		const originalTopDescriptor = Object.getOwnPropertyDescriptor(window, 'top');
+
+		afterEach(() => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			window.history.replaceState({}, '', '/');
+			if (originalTopDescriptor) {
+				Object.defineProperty(window, 'top', originalTopDescriptor);
+			}
+		});
+
+		it('should render executions view cleanly with ProjectHeader in embed mode', async () => {
+			Object.defineProperty(window, 'top', {
+				configurable: true,
+				get: () => ({}),
+			});
+			window.history.replaceState({}, '', '/?raptEmbed=1&raptProject=p1');
+			route.params.projectId = 'p1';
+			workflowsListStore.hasFetchedAllWorkflows.mockReturnValue(true);
+			workflowsListStore.allWorkflows = [{ id: 'w1' } as IWorkflowDb];
+
+			const renderUnstubbedHeader = createComponentRenderer(ExecutionsView, {
+				global: {
+					stubs: {
+						GlobalExecutionsList: {
+							template: '<div data-test-id="global-executions-list-stub"><slot /></div>',
+						},
+						InsightsSummary: true,
+					},
+				},
+			});
+
+			const { getByTestId, queryByTestId } = renderUnstubbedHeader();
+			await waitAllPromises();
+
+			expect(getByTestId('global-executions-list-stub')).toBeInTheDocument();
+			expect(queryByTestId('project-name')).not.toBeInTheDocument();
+			expect(getByTestId('project-tabs')).toBeInTheDocument();
+		});
 	});
 });

@@ -17,6 +17,7 @@ import { createRouter, createWebHistory } from 'vue-router';
 import { flushPromises } from '@vue/test-utils';
 import { CREDENTIAL_EMPTY_VALUE } from 'n8n-workflow';
 import * as projectsApi from '@/features/collaboration/projects/projects.api';
+import { resetEmbedMode } from '@/app/composables/useEmbedMode';
 
 const mockAuthorize = vi.fn();
 const mockIsOAuthCredentialType = vi.fn(() => true);
@@ -515,6 +516,47 @@ describe('CredentialsView', () => {
 
 			expect(mockAuthorize).toHaveBeenCalled();
 			expect(credentialsStore.fetchAllCredentials).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('embed mode', () => {
+		const originalTopDescriptor = Object.getOwnPropertyDescriptor(window, 'top');
+
+		afterEach(() => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			window.history.replaceState({}, '', '/');
+			if (originalTopDescriptor) {
+				Object.defineProperty(window, 'top', originalTopDescriptor);
+			}
+		});
+
+		it('should render credentials list cleanly with compact controls in embed mode', async () => {
+			Object.defineProperty(window, 'top', {
+				configurable: true,
+				get: () => ({}),
+			});
+			window.history.replaceState({}, '', '/?raptEmbed=1&raptProject=1');
+
+			const credentialsStore = mockedStore(useCredentialsStore);
+			credentialsStore.allCredentials = [
+				{
+					id: '1',
+					name: 'Embed Cred',
+					type: 'test',
+					createdAt: '2021-05-05T00:00:00Z',
+					updatedAt: '2021-05-05T00:00:00Z',
+					isManaged: false,
+					homeProject: { id: '1', name: 'P1', type: 'team' } as ICredentialsResponse['homeProject'],
+				} as ICredentialsResponse,
+			];
+
+			const { getByTestId } = renderComponent();
+			await flushPromises();
+
+			expect(getByTestId('resources-list-embed-controls')).toBeInTheDocument();
+			expect(getByTestId('resources-list-search-toggle')).toBeInTheDocument();
+			expect(getByTestId('resources-list-item')).toBeInTheDocument();
 		});
 	});
 });
