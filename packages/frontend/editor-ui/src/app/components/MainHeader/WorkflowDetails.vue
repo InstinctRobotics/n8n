@@ -38,6 +38,7 @@ import { WorkflowDocumentStoreKey } from '@/app/constants/injectionKeys';
 import { useEmbedMode } from '@/app/composables/useEmbedMode';
 import { useEmbedBack } from '@/app/composables/useEmbedBack';
 import { useEmbedSaveState } from '@/app/composables/useEmbedBridge';
+import { isEmbedFolderAllowed } from '@/app/utils/embedRouterGuard';
 import GoBackButton from '@/app/components/GoBackButton.vue';
 
 const props = defineProps<{
@@ -324,7 +325,14 @@ async function handleDeleteWorkflow() {
 	}
 }
 
-const onBreadcrumbsItemSelected = (item: PathItem) => {
+const onBreadcrumbsItemSelected = async (item: PathItem) => {
+	if (isEmbedMode.value && lockedFolderId.value && item.id !== lockedFolderId.value) {
+		// Never navigate above/outside the locked folder from the breadcrumbs.
+		const folderId = item.href?.match(/\/folders\/([^/]+)/)?.[1];
+		if (!folderId) return;
+		const allowed = await isEmbedFolderAllowed(folderId);
+		if (!allowed) return;
+	}
 	if (item.href) {
 		void router.push(item.href).catch((error) => {
 			toast.showError(error, i18n.baseText('folders.open.error.title'));
@@ -356,9 +364,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-	<div :class="$style.container">
+	<div :class="[$style.container, isEmbedMode && $style.containerEmbed]">
 		<GoBackButton
 			v-if="showEmbedBack"
+			icon-only
 			:class="$style['embed-back']"
 			:handler="onEmbedBack"
 			data-test-id="embed-back-button"
@@ -494,9 +503,13 @@ $--header-spacing: 20px;
 	container-name: workflow-header;
 }
 
+.containerEmbed {
+	padding: var(--spacing--3xs) var(--spacing--md);
+}
+
 .embed-back {
 	flex-shrink: 0;
-	margin-right: var(--spacing--sm);
+	margin-right: var(--spacing--2xs);
 }
 
 .embed-save-state {

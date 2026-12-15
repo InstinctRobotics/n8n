@@ -14,6 +14,7 @@ import { useProjectsStore } from '../projects.store';
 import { ProjectTypes } from '../projects.types';
 import { useTelemetry } from '@n8n/composables/useTelemetry';
 import { useEmbedMode } from '@/app/composables/useEmbedMode';
+import { getLockedTargetRoute } from '@/app/utils/embedRouterGuard';
 type Props = {
 	showSettings?: boolean;
 	showExecutions?: boolean;
@@ -107,13 +108,20 @@ const options = computed<Array<TabOptions<string>>>(() => {
 	const routes = getRouteConfigs();
 	const workflowsRouteConfig =
 		projectId.value && isEmbedMode.value && lockedFolderId.value
-			? {
-					name: VIEWS.PROJECTS_FOLDERS,
-					params: { projectId: projectId.value, folderId: lockedFolderId.value },
-				}
+			? (getLockedTargetRoute({
+					isEmbedMode: true,
+					lockedProjectId: projectId.value,
+					lockedFolderId: lockedFolderId.value,
+					parentOrigin: null,
+				}) as { name: RouteRecordName; params: Record<string, string> })
 			: routes.workflows;
 	const tabs = [
-		createTab('mainSidebar.workflows', 'workflows', { ...routes, workflows: workflowsRouteConfig }, routes.workflows.name),
+		createTab(
+			'mainSidebar.workflows',
+			'workflows',
+			{ ...routes, workflows: workflowsRouteConfig },
+			routes.workflows.name,
+		),
 		createTab('mainSidebar.credentials', 'credentials', routes),
 	];
 

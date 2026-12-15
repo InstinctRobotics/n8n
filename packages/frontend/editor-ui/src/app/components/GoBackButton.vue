@@ -6,6 +6,8 @@ import { N8nIcon } from '@n8n/design-system';
 const props = defineProps<{
 	/** Overrides the default `router.back()` (used by the embed mode back button). */
 	handler?: () => void;
+	/** Renders a compact, icon-only ghost button (embed mode). */
+	iconOnly?: boolean;
 }>();
 
 const router = useRouter();
@@ -22,16 +24,21 @@ const navigateTo = () => {
 
 <template>
 	<div
-		:class="$style.wrapper"
+		:class="[$style.wrapper, props.iconOnly && $style.iconOnly]"
 		role="button"
 		tabindex="0"
 		:aria-label="i18n.baseText('template.buttons.goBackButton')"
+		:title="props.iconOnly ? i18n.baseText('template.buttons.goBackButton') : undefined"
 		data-test-id="go-back-button"
 		@click="navigateTo"
 		@keydown.enter.prevent="navigateTo"
 	>
 		<N8nIcon :class="$style.icon" icon="arrow-left" />
-		<div :class="$style.text" v-text="i18n.baseText('template.buttons.goBackButton')" />
+		<div
+			v-if="!props.iconOnly"
+			:class="$style.text"
+			v-text="i18n.baseText('template.buttons.goBackButton')"
+		/>
 	</div>
 </template>
 
@@ -46,6 +53,22 @@ const navigateTo = () => {
 		.text {
 			color: var(--color--primary);
 		}
+	}
+}
+
+.iconOnly {
+	justify-content: center;
+	width: var(--spacing--lg);
+	height: var(--spacing--lg);
+	border-radius: var(--radius);
+
+	&:hover {
+		background-color: var(--color--background--light-1);
+	}
+
+	.icon {
+		margin-right: 0;
+		font-size: var(--font-size--sm);
 	}
 }
 

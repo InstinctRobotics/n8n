@@ -190,6 +190,25 @@ describe('ProjectTabs', () => {
 			expect(to).toEqual({
 				name: VIEWS.PROJECTS_FOLDERS,
 				params: { projectId: 'proj-1', folderId: 'folder-1' },
+				query: { raptEmbed: '1', raptProject: 'proj-1', raptFolder: 'folder-1' },
+			});
+		});
+
+		it('should leave the Credentials tab untouched in embed mode', () => {
+			Object.defineProperty(window, 'top', {
+				configurable: true,
+				get: () => ({}),
+			});
+			window.history.replaceState({}, '', '/?raptEmbed=1&raptProject=proj-1&raptFolder=folder-1');
+			const route = useRoute();
+			(route.params as Record<string, unknown>).projectId = 'proj-1';
+
+			const { getByTestId } = renderWithLink();
+			const link = getByTestId(`tab-${VIEWS.PROJECTS_CREDENTIALS}`).querySelector('a');
+
+			expect(JSON.parse(link?.getAttribute('data-to') ?? '{}')).toEqual({
+				name: VIEWS.PROJECTS_CREDENTIALS,
+				params: { projectId: 'proj-1' },
 			});
 		});
 	});

@@ -576,6 +576,7 @@ const onSelect = (action: string, source: CreateSource) => {
 		<div :class="[$style.actions, isEmbedMode && $style.actionsEmbed]">
 			<GoBackButton
 				v-if="showEmbedBack"
+				icon-only
 				:class="$style.embedBack"
 				:handler="onEmbedBack"
 				data-test-id="embed-back-button"
@@ -624,7 +625,7 @@ const onSelect = (action: string, source: CreateSource) => {
 <style lang="scss" module>
 .embedBack {
 	flex-shrink: 0;
-	margin-right: var(--spacing--sm);
+	margin-right: var(--spacing--2xs);
 }
 
 .projectHeader {
