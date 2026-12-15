@@ -9,6 +9,7 @@ import { useSettingsStore } from '@n8n/stores/settings.store';
 import { STORES } from '@n8n/stores';
 import { WorkflowIdKey, WorkflowDocumentStoreKey } from '@/app/constants/injectionKeys';
 import { computed, shallowRef } from 'vue';
+import { resetEmbedMode, syncEmbedMode } from '@/app/composables/useEmbedMode';
 import {
 	useWorkflowDocumentStore,
 	createWorkflowDocumentId,
@@ -161,5 +162,45 @@ describe('MainHeader', () => {
 				},
 			}),
 		).not.toThrow();
+	});
+
+	describe('tabs placement', () => {
+		const stubs = {
+			WorkflowDetails: {
+				props: ['id', 'tags', 'name', 'currentFolder', 'isArchived', 'description'],
+				template: '<div data-test-id="workflow-details-stub"><slot name="embed-tabs" /></div>',
+			},
+			TabBar: { template: '<div data-test-id="tab-bar-stub"></div>' },
+		};
+		const originalTop = Object.getOwnPropertyDescriptor(window, 'top');
+
+		afterEach(() => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			window.history.replaceState({}, '', '/');
+			if (originalTop) Object.defineProperty(window, 'top', originalTop);
+		});
+
+		it('renders the tabs inside the workflow header row in embed mode', () => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			Object.defineProperty(window, 'top', { configurable: true, get: () => ({}) });
+			window.history.replaceState({}, '', '/?raptEmbed=1');
+			syncEmbedMode();
+
+			const { getByTestId, getAllByTestId } = renderComponent({ global: { stubs } });
+
+			const tabs = getAllByTestId('tab-bar-stub');
+			expect(tabs).toHaveLength(1);
+			expect(getByTestId('workflow-details-stub')).toContainElement(tabs[0]);
+		});
+
+		it('keeps the tabs outside the workflow header row when not embedded', () => {
+			const { getByTestId, getAllByTestId } = renderComponent({ global: { stubs } });
+
+			const tabs = getAllByTestId('tab-bar-stub');
+			expect(tabs).toHaveLength(1);
+			expect(getByTestId('workflow-details-stub')).not.toContainElement(tabs[0]);
+		});
 	});
 });

@@ -412,6 +412,9 @@ onBeforeUnmount(() => {
 			:tags="tags"
 			:current-folder="currentFolderForBreadcrumbs ?? undefined"
 		/>
+		<div v-if="$slots['embed-tabs']" :class="$style['embed-tabs']" data-test-id="embed-header-tabs">
+			<slot name="embed-tabs" />
+		</div>
 		<span class="spacer">
 			<span :class="$style['header-controls']">
 				<N8nBadge
@@ -510,6 +513,13 @@ $--header-spacing: 20px;
 .embed-back {
 	flex-shrink: 0;
 	margin-right: var(--spacing--2xs);
+}
+
+.embed-tabs {
+	flex-shrink: 0;
+	display: flex;
+	align-items: center;
+	margin-left: var(--spacing--xs);
 }
 
 .embed-save-state {

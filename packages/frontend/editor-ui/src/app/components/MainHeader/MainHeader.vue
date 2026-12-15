@@ -13,6 +13,7 @@ import { computed, inject, onBeforeMount, onBeforeUnmount, onMounted, ref, watch
 import type { RouteLocation, RouteLocationRaw } from 'vue-router';
 import { useRoute, useRouter } from 'vue-router';
 import { WorkflowDocumentStoreKey } from '@/app/constants/injectionKeys';
+import { useEmbedMode } from '@/app/composables/useEmbedMode';
 import { useInjectWorkflowId } from '@/app/composables/useInjectWorkflowId';
 
 import type { FolderShortInfo } from '@/features/core/folders/folders.types';
@@ -30,6 +31,7 @@ const uiStore = useUIStore();
 const workflowsListStore = useWorkflowsListStore();
 const executionsStore = useExecutionsStore();
 const settingsStore = useSettingsStore();
+const { isEmbedMode } = useEmbedMode();
 
 const activeHeaderTab = ref(MAIN_HEADER_TABS.WORKFLOW);
 const workflowToReturnTo = ref('');
@@ -68,6 +70,10 @@ const workflowTags = computed(() => workflowDocumentStore?.value?.tags ?? []);
 const workflowIsArchived = computed(() => workflowDocumentStore?.value?.isArchived ?? false);
 const workflowDescription = computed(() => workflowDocumentStore?.value?.description ?? '');
 const onWorkflowPage = computed(() => !!(route.meta.nodeView || route.meta.keepWorkflowAlive));
+// In embed mode the tab switcher lives inside the workflow header row (one compact bar)
+const tabsInHeaderRow = computed(
+	() => isEmbedMode.value && !settingsStore.isCanvasOnly && !!workflowName.value,
+);
 
 const parentFolderForBreadcrumbs = computed<FolderShortInfo | undefined>(() => {
 	const folder = workflowDocumentStore?.value?.parentFolder;
@@ -257,10 +263,14 @@ async function onWorkflowDeactivated() {
 				[$style['main-header']]: true,
 				[$style.expanded]: !uiStore.sidebarMenuCollapsed,
 				[$style['canvas-only']]: settingsStore.isCanvasOnly,
+				[$style.embed]: isEmbedMode,
 			}"
 		>
 			<template v-if="!settingsStore.isCanvasOnly">
-				<div v-show="!hideMenuBar" :class="$style['top-menu']">
+				<div
+					v-show="!hideMenuBar"
+					:class="[$style['top-menu'], isEmbedMode && $style['top-menu-embed']]"
+				>
 					<WorkflowDetails
 						v-if="workflowName"
 						:id="workflowId"
@@ -270,11 +280,20 @@ async function onWorkflowDeactivated() {
 						:is-archived="workflowIsArchived"
 						:description="workflowDescription"
 						@workflow:deactivated="onWorkflowDeactivated"
-					/>
+					>
+						<template v-if="tabsInHeaderRow && onWorkflowPage" #embed-tabs>
+							<TabBar
+								inline
+								:items="tabBarItems"
+								:model-value="activeHeaderTab"
+								@update:model-value="onTabSelected"
+							/>
+						</template>
+					</WorkflowDetails>
 				</div>
 			</template>
 			<TabBar
-				v-if="onWorkflowPage"
+				v-if="onWorkflowPage && !tabsInHeaderRow"
 				:items="tabBarItems"
 				:model-value="activeHeaderTab"
 				:floating="settingsStore.isCanvasOnly"
@@ -300,6 +319,10 @@ async function onWorkflowDeactivated() {
 	border-bottom: var(--border-width) var(--border-style) var(--color--foreground);
 }
 
+.embed {
+	min-height: 0;
+}
+
 .canvas-only {
 	min-height: 0;
 	border-bottom: none;
@@ -313,5 +336,9 @@ async function onWorkflowDeactivated() {
 	align-items: center;
 	font-size: 0.9em;
 	font-weight: var(--font-weight--regular);
+}
+
+.top-menu-embed {
+	height: auto;
 }
 </style>
