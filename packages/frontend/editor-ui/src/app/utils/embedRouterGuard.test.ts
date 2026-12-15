@@ -106,6 +106,30 @@ describe('resolveEmbedNavigationGuard', () => {
 		});
 	});
 
+	it('should keep redirecting project workflows to the locked folder when the lock only lives in session storage', async () => {
+		enableIframe();
+		window.history.replaceState({}, '', '/?raptEmbed=1&raptProject=proj-1&raptFolder=folder-1');
+		await resolveEmbedNavigationGuard(
+			makeRoute({ name: VIEWS.PROJECTS_CREDENTIALS, params: { projectId: 'proj-1' } }),
+		);
+		// later navigations carry no embed query and the iframe URL lost it too
+		window.history.replaceState({}, '', '/projects/proj-1/workflows');
+
+		const redirect = await resolveEmbedNavigationGuard(
+			makeRoute({
+				name: VIEWS.PROJECTS_WORKFLOWS,
+				path: '/projects/proj-1/workflows',
+				params: { projectId: 'proj-1' },
+			}),
+		);
+
+		expect(redirect).toEqual({
+			name: VIEWS.PROJECTS_FOLDERS,
+			params: { projectId: 'proj-1', folderId: 'folder-1' },
+			query: { raptEmbed: '1', raptProject: 'proj-1', raptFolder: 'folder-1' },
+		});
+	});
+
 	it('should redirect project root workflows to lockedFolderId when raptFolder is set', async () => {
 		enableIframe();
 		window.history.replaceState({}, '', '/?raptEmbed=1&raptProject=proj-1&raptFolder=folder-1');

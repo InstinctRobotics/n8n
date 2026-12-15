@@ -4,11 +4,13 @@ import type { LocationQuery, LocationQueryValue } from 'vue-router';
 export const EMBED_QUERY_PARAM = 'raptEmbed';
 export const EMBED_PROJECT_QUERY_PARAM = 'raptProject';
 export const EMBED_FOLDER_QUERY_PARAM = 'raptFolder';
+export const EMBED_PARENT_QUERY_PARAM = 'raptParent';
 export const EMBED_PAGE_SIZE = 100;
 
 const EMBED_MODE_STORAGE_KEY = 'n8n.embed.enabled';
 const EMBED_PROJECT_STORAGE_KEY = 'n8n.embed.projectId';
 const EMBED_FOLDER_STORAGE_KEY = 'n8n.embed.folderId';
+const EMBED_PARENT_STORAGE_KEY = 'n8n.embed.parentOrigin';
 
 export type EmbedQuerySource = LocationQuery | URLSearchParams | string;
 
@@ -16,11 +18,13 @@ export interface EmbedModeState {
 	isEmbedMode: boolean;
 	lockedProjectId: string | null;
 	lockedFolderId: string | null;
+	parentOrigin: string | null;
 }
 
 const isEmbedModeState = ref(false);
 const lockedProjectIdState = ref<string | null>(null);
 const lockedFolderIdState = ref<string | null>(null);
+const parentOriginState = ref<string | null>(null);
 
 /**
  * Checks whether the current window is running inside an iframe.
@@ -103,7 +107,35 @@ function hasEmbedQueryParams(source: EmbedQuerySource): boolean {
 	);
 }
 
+/**
+ * Returns the value only if it is a plain origin (scheme://host[:port], no path),
+ * so it can be safely used as a postMessage targetOrigin.
+ */
+export function parseParentOrigin(value: string | null | undefined): string | null {
+	if (!value) return null;
+	try {
+		const origin = new URL(value).origin;
+		return origin !== 'null' && origin === value ? origin : null;
+	} catch {
+		return null;
+	}
+}
+
+function resolveParentOrigin(urlParent: string | undefined): string | null {
+	if (urlParent !== undefined) {
+		const parsed = parseParentOrigin(urlParent.trim());
+		if (parsed) {
+			safeSetSessionItem(EMBED_PARENT_STORAGE_KEY, parsed);
+		} else {
+			safeRemoveSessionItem(EMBED_PARENT_STORAGE_KEY);
+		}
+		return parsed;
+	}
+	return parseParentOrigin(safeGetSessionItem(EMBED_PARENT_STORAGE_KEY));
+}
+
 function clearStoredEmbedState(): void {
+	safeRemoveSessionItem(EMBED_PARENT_STORAGE_KEY);
 	safeRemoveSessionItem(EMBED_MODE_STORAGE_KEY);
 	safeRemoveSessionItem(EMBED_PROJECT_STORAGE_KEY);
 	safeRemoveSessionItem(EMBED_FOLDER_STORAGE_KEY);
@@ -115,6 +147,7 @@ function resolveEmbedState(query?: EmbedQuerySource): EmbedModeState {
 			isEmbedMode: false,
 			lockedProjectId: null,
 			lockedFolderId: null,
+			parentOrigin: null,
 		};
 	}
 
@@ -128,6 +161,7 @@ function resolveEmbedState(query?: EmbedQuerySource): EmbedModeState {
 	const urlEmbed = getQueryParam(querySource, EMBED_QUERY_PARAM);
 	const urlProject = getQueryParam(querySource, EMBED_PROJECT_QUERY_PARAM);
 	const urlFolder = getQueryParam(querySource, EMBED_FOLDER_QUERY_PARAM);
+	const urlParent = getQueryParam(querySource, EMBED_PARENT_QUERY_PARAM);
 
 	if (urlEmbed === '0') {
 		clearStoredEmbedState();
@@ -135,6 +169,7 @@ function resolveEmbedState(query?: EmbedQuerySource): EmbedModeState {
 			isEmbedMode: false,
 			lockedProjectId: null,
 			lockedFolderId: null,
+			parentOrigin: null,
 		};
 	}
 
@@ -159,6 +194,7 @@ function resolveEmbedState(query?: EmbedQuerySource): EmbedModeState {
 			isEmbedMode: true,
 			lockedProjectId,
 			lockedFolderId,
+			parentOrigin: resolveParentOrigin(urlParent),
 		};
 	}
 
@@ -168,6 +204,7 @@ function resolveEmbedState(query?: EmbedQuerySource): EmbedModeState {
 			isEmbedMode: false,
 			lockedProjectId: null,
 			lockedFolderId: null,
+			parentOrigin: null,
 		};
 	}
 
@@ -210,6 +247,7 @@ function resolveEmbedState(query?: EmbedQuerySource): EmbedModeState {
 		isEmbedMode: true,
 		lockedProjectId,
 		lockedFolderId,
+		parentOrigin: resolveParentOrigin(urlParent),
 	};
 }
 
@@ -218,6 +256,7 @@ export function syncEmbedMode(query?: EmbedQuerySource): EmbedModeState {
 	isEmbedModeState.value = state.isEmbedMode;
 	lockedProjectIdState.value = state.lockedProjectId;
 	lockedFolderIdState.value = state.lockedFolderId;
+	parentOriginState.value = state.parentOrigin;
 	return state;
 }
 
@@ -230,6 +269,7 @@ export function resetEmbedMode(): void {
 	isEmbedModeState.value = false;
 	lockedProjectIdState.value = null;
 	lockedFolderIdState.value = null;
+	parentOriginState.value = null;
 }
 
 export function useEmbedMode() {
@@ -239,6 +279,7 @@ export function useEmbedMode() {
 		isEmbedMode: computed(() => isEmbedModeState.value),
 		lockedProjectId: computed(() => lockedProjectIdState.value),
 		lockedFolderId: computed(() => lockedFolderIdState.value),
+		parentOrigin: computed(() => parentOriginState.value),
 		syncEmbedMode,
 	};
 }

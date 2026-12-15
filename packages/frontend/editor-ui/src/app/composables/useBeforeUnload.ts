@@ -4,6 +4,8 @@ import { useI18n } from '@n8n/i18n';
 import { computed, ref } from 'vue';
 import { VIEWS } from '@/app/constants';
 import type { useRoute } from 'vue-router';
+import { useEmbedMode } from '@/app/composables/useEmbedMode';
+import { flushEmbedSave } from '@/app/composables/useEmbedBridge';
 
 /**
  * Composable to handle the beforeunload event in canvas views.
@@ -17,6 +19,7 @@ export function useBeforeUnload({ route }: { route: ReturnType<typeof useRoute> 
 	const canvasStore = useCanvasStore();
 
 	const i18n = useI18n();
+	const { isEmbedMode } = useEmbedMode();
 
 	const unloadTimeout = ref<NodeJS.Timeout | null>(null);
 	const isDemoRoute = computed(() => route.name === VIEWS.DEMO);
@@ -30,6 +33,13 @@ export function useBeforeUnload({ route }: { route: ReturnType<typeof useRoute> 
 		}
 
 		handlers.forEach((handler) => handler());
+
+		if (isEmbedMode.value) {
+			// Embedded in the RAPT UI: never show the browser prompt. Best effort: trigger the
+			// save (the REST client has no keepalive option, so it may not finish on a hard unload).
+			if (uiStore.stateIsDirty) void flushEmbedSave();
+			return;
+		}
 
 		if (uiStore.stateIsDirty) {
 			e.returnValue = true; //Gecko + IE

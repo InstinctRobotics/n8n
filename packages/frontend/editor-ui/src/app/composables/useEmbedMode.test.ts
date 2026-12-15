@@ -136,4 +136,45 @@ describe('useEmbedMode', () => {
 		expect(withoutUrl.lockedProjectId.value).toBeNull();
 		expect(withoutUrl.lockedFolderId.value).toBeNull();
 	});
+	describe('raptParent', () => {
+		it('stores a valid parent origin and exposes it', () => {
+			setWindowTop({});
+			window.history.replaceState({}, '', '/?raptEmbed=1&raptParent=http%3A%2F%2Flocalhost%3A5173');
+
+			const { parentOrigin } = useEmbedMode();
+
+			expect(parentOrigin.value).toBe('http://localhost:5173');
+			expect(sessionStorage.getItem('n8n.embed.parentOrigin')).toBe('http://localhost:5173');
+		});
+
+		it('keeps the stored parent origin when later URLs omit the param', () => {
+			setWindowTop({});
+			window.history.replaceState({}, '', '/?raptEmbed=1&raptParent=http%3A%2F%2Flocalhost%3A5173');
+			useEmbedMode();
+			window.history.replaceState({}, '', '/workflow/1');
+
+			expect(useEmbedMode().parentOrigin.value).toBe('http://localhost:5173');
+		});
+
+		it.each(['not a url', 'http://localhost:5173/path', 'javascript:alert(1)', '*'])(
+			'rejects %s',
+			(value) => {
+				setWindowTop({});
+				window.history.replaceState(
+					{},
+					'',
+					`/?raptEmbed=1&raptParent=${encodeURIComponent(value)}`,
+				);
+
+				expect(useEmbedMode().parentOrigin.value).toBeNull();
+				expect(sessionStorage.getItem('n8n.embed.parentOrigin')).toBeNull();
+			},
+		);
+
+		it('has no parent origin outside an iframe', () => {
+			window.history.replaceState({}, '', '/?raptEmbed=1&raptParent=http%3A%2F%2Flocalhost%3A5173');
+
+			expect(useEmbedMode().parentOrigin.value).toBeNull();
+		});
+	});
 });

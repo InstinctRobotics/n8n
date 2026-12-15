@@ -45,7 +45,7 @@ function getFirstParam(value: string | string[] | undefined): string | undefined
 	return value;
 }
 
-function getLockedTargetRoute(embedState: EmbedModeState): RouteLocationRaw {
+export function getLockedTargetRoute(embedState: EmbedModeState): RouteLocationRaw {
 	const projectId = embedState.lockedProjectId ?? '';
 	const query: Record<string, string> = {
 		[EMBED_QUERY_PARAM]: '1',
@@ -122,6 +122,13 @@ async function isFolderDescendantOf(
 	} catch {
 		return false;
 	}
+}
+
+/** True when the folder is the locked folder or one of its descendants (or nothing is locked). */
+export async function isEmbedFolderAllowed(folderId: string): Promise<boolean> {
+	const { isEmbedMode, lockedProjectId, lockedFolderId } = syncEmbedMode();
+	if (!isEmbedMode || !lockedProjectId || !lockedFolderId) return true;
+	return await isFolderDescendantOf(lockedProjectId, folderId, lockedFolderId);
 }
 
 export async function resolveEmbedNavigationGuard(

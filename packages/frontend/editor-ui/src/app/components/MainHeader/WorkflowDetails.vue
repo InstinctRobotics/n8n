@@ -36,6 +36,10 @@ import { useWorkflowsStore } from '@/app/stores/workflows.store';
 import { useWorkflowsListStore } from '@/app/stores/workflowsList.store';
 import { WorkflowDocumentStoreKey } from '@/app/constants/injectionKeys';
 import { useEmbedMode } from '@/app/composables/useEmbedMode';
+import { useEmbedBack } from '@/app/composables/useEmbedBack';
+import { useEmbedSaveState } from '@/app/composables/useEmbedBridge';
+import { isEmbedFolderAllowed } from '@/app/utils/embedRouterGuard';
+import GoBackButton from '@/app/components/GoBackButton.vue';
 
 const props = defineProps<{
 	id: IWorkflowDb['id'];
@@ -67,6 +71,8 @@ const documentTitle = useDocumentTitle();
 const workflowId = useInjectWorkflowId();
 const workflowDocumentStore = inject(WorkflowDocumentStoreKey, null);
 const { isEmbedMode, lockedFolderId } = useEmbedMode();
+const { showBack: showEmbedBack, goBack: onEmbedBack } = useEmbedBack({ context: 'editor' });
+const embedSaveState = useEmbedSaveState();
 
 const showPathSeparator = computed(() => {
 	if (!isEmbedMode.value) {
@@ -319,7 +325,14 @@ async function handleDeleteWorkflow() {
 	}
 }
 
-const onBreadcrumbsItemSelected = (item: PathItem) => {
+const onBreadcrumbsItemSelected = async (item: PathItem) => {
+	if (isEmbedMode.value && lockedFolderId.value && item.id !== lockedFolderId.value) {
+		// Never navigate above/outside the locked folder from the breadcrumbs.
+		const folderId = item.href?.match(/\/folders\/([^/]+)/)?.[1];
+		if (!folderId) return;
+		const allowed = await isEmbedFolderAllowed(folderId);
+		if (!allowed) return;
+	}
 	if (item.href) {
 		void router.push(item.href).catch((error) => {
 			toast.showError(error, i18n.baseText('folders.open.error.title'));
@@ -351,7 +364,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-	<div :class="$style.container">
+	<div :class="[$style.container, isEmbedMode && $style.containerEmbed]">
+		<GoBackButton
+			v-if="showEmbedBack"
+			icon-only
+			:class="$style['embed-back']"
+			:handler="onEmbedBack"
+			data-test-id="embed-back-button"
+		/>
 		<div class="name-container" data-test-id="canvas-breadcrumbs">
 			<FolderBreadcrumbs
 				:current-folder="currentFolderForBreadcrumbs"
@@ -360,7 +380,9 @@ onBeforeUnmount(() => {
 			>
 				<template #append>
 					<span
-						v-if="(projectsStore.currentProject ?? projectsStore.personalProject) && showPathSeparator"
+						v-if="
+							(projectsStore.currentProject ?? projectsStore.personalProject) && showPathSeparator
+						"
 						:class="$style['path-separator']"
 						>/</span
 					>
@@ -402,6 +424,15 @@ onBeforeUnmount(() => {
 					{{ locale.baseText('workflows.item.archived') }}
 				</N8nBadge>
 			</span>
+		</span>
+
+		<span
+			v-if="isEmbedMode"
+			:class="[$style['embed-save-state'], $style[`embed-save-state-${embedSaveState}`]]"
+			role="status"
+			data-test-id="embed-save-state"
+		>
+			{{ locale.baseText(`workflowDetails.embed.saveState.${embedSaveState}`) }}
 		</span>
 
 		<ConnectionTracker class="actions">
@@ -470,6 +501,32 @@ $--header-spacing: 20px;
 	flex-wrap: nowrap;
 	container-type: inline-size;
 	container-name: workflow-header;
+}
+
+.containerEmbed {
+	padding: var(--spacing--3xs) var(--spacing--md);
+}
+
+.embed-back {
+	flex-shrink: 0;
+	margin-right: var(--spacing--2xs);
+}
+
+.embed-save-state {
+	flex-shrink: 0;
+	margin-right: var(--spacing--sm);
+	font-size: var(--font-size--2xs);
+	color: var(--color--text--tint-1);
+	white-space: nowrap;
+}
+
+.embed-save-state-saving,
+.embed-save-state-dirty {
+	color: var(--color--text);
+}
+
+.embed-save-state-error {
+	color: var(--color--danger);
 }
 
 .path-separator {
