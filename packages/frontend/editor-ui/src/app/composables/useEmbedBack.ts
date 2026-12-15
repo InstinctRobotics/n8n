@@ -16,13 +16,22 @@ export function useEmbedBack({ context }: { context: 'editor' | 'list' }) {
 	const route = useRoute();
 	const { isEmbedMode, lockedProjectId, lockedFolderId } = useEmbedMode();
 
+	// The list root: the locked folder, else the locked project's workflows, else (nothing
+	// locked) the unscoped workflows list. Names/params come from projects.routes.ts.
 	const isOnLockedRoot = computed(() => {
 		if (lockedFolderId.value) {
 			return (
-				route.name === VIEWS.PROJECTS_FOLDERS && route.params.folderId === lockedFolderId.value
+				route.name === VIEWS.PROJECTS_FOLDERS &&
+				String(route.params.folderId ?? '') === lockedFolderId.value
 			);
 		}
-		return route.name === VIEWS.PROJECTS_WORKFLOWS;
+		if (lockedProjectId.value) {
+			return (
+				route.name === VIEWS.PROJECTS_WORKFLOWS &&
+				String(route.params.projectId ?? '') === lockedProjectId.value
+			);
+		}
+		return route.name === VIEWS.WORKFLOWS || route.name === VIEWS.PROJECTS_WORKFLOWS;
 	});
 
 	const showBack = computed(() => {

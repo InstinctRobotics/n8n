@@ -75,6 +75,27 @@ describe('useEmbedBack', () => {
 		expect(useEmbedBack({ context: 'editor' }).showBack.value).toBe(true);
 	});
 
+	it('is hidden on the locked project root when only a project is locked', () => {
+		window.history.replaceState({}, '', '/?raptEmbed=1&raptProject=p1');
+		sessionStorage.clear();
+		syncEmbedMode();
+		route.name = VIEWS.PROJECTS_WORKFLOWS;
+		route.params = { projectId: 'p1' };
+		expect(useEmbedBack({ context: 'list' }).showBack.value).toBe(false);
+
+		route.name = VIEWS.PROJECTS_CREDENTIALS;
+		expect(useEmbedBack({ context: 'list' }).showBack.value).toBe(true);
+	});
+
+	it('is hidden on the unscoped workflows list when nothing is locked', () => {
+		window.history.replaceState({}, '', '/home/workflows?raptEmbed=1');
+		sessionStorage.clear();
+		syncEmbedMode();
+		route.name = VIEWS.WORKFLOWS;
+		route.params = {};
+		expect(useEmbedBack({ context: 'list' }).showBack.value).toBe(false);
+	});
+
 	it('is never shown outside embed mode', () => {
 		resetEmbedMode();
 		window.history.replaceState({}, '', '/');
