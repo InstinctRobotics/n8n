@@ -57,6 +57,7 @@ import WorkflowReviewStatusBanner from '@/features/workflow-reviews/components/W
 import { useReviewRequiredStore } from '@/features/workflow-reviews/reviewRequired.store';
 import { useWorkflowReviewStatusStore } from '@/features/workflow-reviews/reviewStatus.store';
 import { useWorkflowReviewStatusSync } from '@/features/workflow-reviews/composables/useWorkflowReviewStatusSync';
+import { useEmbedMode } from '@/app/composables/useEmbedMode';
 import { useWorkflowReviewDialogPreferences } from '@/features/workflow-reviews/composables/useWorkflowReviewDialogPreferences';
 import {
 	REVIEW_INBOX_QUERY_PARAM,
@@ -89,6 +90,7 @@ const i18n = useI18n();
 const router = useRouter();
 const toast = useToast();
 
+const { isEmbedMode } = useEmbedMode();
 const saveStore = useWorkflowSaveStore();
 const { saveCurrentWorkflow, cancelAutoSave } = useWorkflowSaving({ router });
 const workflowActivate = useWorkflowActivate();
@@ -147,7 +149,8 @@ watch(
 	},
 );
 
-const showSaveButton = computed(() => true);
+// Embed mode relies on autosave (the header shows the save state); Ctrl+S still saves.
+const showSaveButton = computed(() => !isEmbedMode.value);
 
 const onSaveButtonClick = async () => {
 	isSaving.value = true;
@@ -756,8 +759,7 @@ useKeybindings({
 		},
 	},
 	'ctrl+s': {
-		disabled: () =>
-			!hasUpdatePermission.value || collaborationReadOnly.value,
+		disabled: () => !hasUpdatePermission.value || collaborationReadOnly.value,
 		run: async () => {
 			await onSaveButtonClick();
 		},

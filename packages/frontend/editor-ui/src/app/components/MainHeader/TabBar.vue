@@ -8,10 +8,13 @@ withDefaults(
 		items: ITabBarItem[];
 		modelValue?: string;
 		floating?: boolean;
+		/** Render in normal flow (e.g. inside the workflow header row) instead of floating below it */
+		inline?: boolean;
 	}>(),
 	{
 		modelValue: MAIN_HEADER_TABS.WORKFLOW,
 		floating: false,
+		inline: false,
 	},
 );
 
@@ -30,6 +33,7 @@ function onUpdateModelValue(tab: string, event: MouseEvent): void {
 		:class="{
 			[$style.container]: true,
 			[$style.floating]: floating,
+			[$style.inline]: inline,
 			['tab-bar-container']: true,
 		}"
 	>
@@ -51,6 +55,13 @@ function onUpdateModelValue(tab: string, event: MouseEvent): void {
 	display: flex;
 	align-items: center;
 	z-index: 100; // Should float above other layout components in any page
+}
+
+.inline {
+	position: static;
+	transform: none;
+	min-height: 0;
+	flex-shrink: 0;
 }
 
 .floating {
