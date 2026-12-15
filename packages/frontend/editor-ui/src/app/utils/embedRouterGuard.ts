@@ -45,7 +45,7 @@ function getFirstParam(value: string | string[] | undefined): string | undefined
 	return value;
 }
 
-function getLockedTargetRoute(embedState: EmbedModeState): RouteLocationRaw {
+export function getLockedTargetRoute(embedState: EmbedModeState): RouteLocationRaw {
 	const projectId = embedState.lockedProjectId ?? '';
 	const query: Record<string, string> = {
 		[EMBED_QUERY_PARAM]: '1',

@@ -32,6 +32,8 @@ import { useAgentTelemetry } from '@/features/agents/composables/useAgentTelemet
 import { useUsersStore } from '@n8n/stores/users.store';
 import { useFavoritesStore } from '@/app/stores/favorites.store';
 import { useEmbedMode } from '@/app/composables/useEmbedMode';
+import { useEmbedBack } from '@/app/composables/useEmbedBack';
+import GoBackButton from '@/app/components/GoBackButton.vue';
 import { EmbedToolbarTargetKey } from '@/app/constants/injectionKeys';
 
 const route = useRoute();
@@ -46,6 +48,7 @@ const agentTelemetry = useAgentTelemetry();
 const usersStore = useUsersStore();
 const favoritesStore = useFavoritesStore();
 const { isEmbedMode } = useEmbedMode();
+const { showBack: showEmbedBack, goBack: onEmbedBack } = useEmbedBack({ context: 'list' });
 const embedToolbarTarget = inject(EmbedToolbarTargetKey, null);
 const embedTabsTrailingRef = ref<HTMLElement | null>(null);
 
@@ -571,6 +574,12 @@ const onSelect = (action: string, source: CreateSource) => {
 		</div>
 		<slot></slot>
 		<div :class="[$style.actions, isEmbedMode && $style.actionsEmbed]">
+			<GoBackButton
+				v-if="showEmbedBack"
+				:class="$style.embedBack"
+				:handler="onEmbedBack"
+				data-test-id="embed-back-button"
+			/>
 			<ProjectTabs
 				:class="[$style.tabs, isEmbedMode && $style.tabsEmbed]"
 				:page-type="pageType"
@@ -584,11 +593,7 @@ const onSelect = (action: string, source: CreateSource) => {
 					:class="$style.embedFiltersTarget"
 					data-test-id="project-header-embed-controls"
 				/>
-				<div
-					v-if="showEmbedCreateButton"
-					ref="headerActionsRef"
-					:class="[$style.headerActions]"
-				>
+				<div v-if="showEmbedCreateButton" ref="headerActionsRef" :class="[$style.headerActions]">
 					<N8nTooltip
 						:disabled="!sourceControlStore.preferences.branchReadOnly"
 						:content="i18n.baseText('readOnlyEnv.cantAdd.any')"
@@ -617,6 +622,11 @@ const onSelect = (action: string, source: CreateSource) => {
 </template>
 
 <style lang="scss" module>
+.embedBack {
+	flex-shrink: 0;
+	margin-right: var(--spacing--sm);
+}
+
 .projectHeader {
 	display: flex;
 	align-items: flex-start;

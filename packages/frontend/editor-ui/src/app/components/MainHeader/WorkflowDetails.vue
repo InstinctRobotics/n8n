@@ -36,6 +36,9 @@ import { useWorkflowsStore } from '@/app/stores/workflows.store';
 import { useWorkflowsListStore } from '@/app/stores/workflowsList.store';
 import { WorkflowDocumentStoreKey } from '@/app/constants/injectionKeys';
 import { useEmbedMode } from '@/app/composables/useEmbedMode';
+import { useEmbedBack } from '@/app/composables/useEmbedBack';
+import { useEmbedSaveState } from '@/app/composables/useEmbedBridge';
+import GoBackButton from '@/app/components/GoBackButton.vue';
 
 const props = defineProps<{
 	id: IWorkflowDb['id'];
@@ -67,6 +70,8 @@ const documentTitle = useDocumentTitle();
 const workflowId = useInjectWorkflowId();
 const workflowDocumentStore = inject(WorkflowDocumentStoreKey, null);
 const { isEmbedMode, lockedFolderId } = useEmbedMode();
+const { showBack: showEmbedBack, goBack: onEmbedBack } = useEmbedBack({ context: 'editor' });
+const embedSaveState = useEmbedSaveState();
 
 const showPathSeparator = computed(() => {
 	if (!isEmbedMode.value) {
@@ -352,6 +357,12 @@ onBeforeUnmount(() => {
 
 <template>
 	<div :class="$style.container">
+		<GoBackButton
+			v-if="showEmbedBack"
+			:class="$style['embed-back']"
+			:handler="onEmbedBack"
+			data-test-id="embed-back-button"
+		/>
 		<div class="name-container" data-test-id="canvas-breadcrumbs">
 			<FolderBreadcrumbs
 				:current-folder="currentFolderForBreadcrumbs"
@@ -360,7 +371,9 @@ onBeforeUnmount(() => {
 			>
 				<template #append>
 					<span
-						v-if="(projectsStore.currentProject ?? projectsStore.personalProject) && showPathSeparator"
+						v-if="
+							(projectsStore.currentProject ?? projectsStore.personalProject) && showPathSeparator
+						"
 						:class="$style['path-separator']"
 						>/</span
 					>
@@ -402,6 +415,15 @@ onBeforeUnmount(() => {
 					{{ locale.baseText('workflows.item.archived') }}
 				</N8nBadge>
 			</span>
+		</span>
+
+		<span
+			v-if="isEmbedMode"
+			:class="[$style['embed-save-state'], $style[`embed-save-state-${embedSaveState}`]]"
+			role="status"
+			data-test-id="embed-save-state"
+		>
+			{{ locale.baseText(`workflowDetails.embed.saveState.${embedSaveState}`) }}
 		</span>
 
 		<ConnectionTracker class="actions">
@@ -470,6 +492,28 @@ $--header-spacing: 20px;
 	flex-wrap: nowrap;
 	container-type: inline-size;
 	container-name: workflow-header;
+}
+
+.embed-back {
+	flex-shrink: 0;
+	margin-right: var(--spacing--sm);
+}
+
+.embed-save-state {
+	flex-shrink: 0;
+	margin-right: var(--spacing--sm);
+	font-size: var(--font-size--2xs);
+	color: var(--color--text--tint-1);
+	white-space: nowrap;
+}
+
+.embed-save-state-saving,
+.embed-save-state-dirty {
+	color: var(--color--text);
+}
+
+.embed-save-state-error {
+	color: var(--color--danger);
 }
 
 .path-separator {
