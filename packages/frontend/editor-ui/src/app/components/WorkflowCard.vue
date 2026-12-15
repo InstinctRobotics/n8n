@@ -21,6 +21,8 @@ import ProjectCardBadge from '@/features/collaboration/projects/components/Proje
 import DependencyPill from '@/app/components/DependencyPill.vue';
 import { useI18n } from '@n8n/i18n';
 import { useRoute, useRouter } from 'vue-router';
+import { useEmbedMode } from '@/app/composables/useEmbedMode';
+import { postToParent } from '@/app/composables/useEmbedBridge';
 import { useTelemetry } from '@n8n/composables/useTelemetry';
 import { ResourceType } from '@/features/collaboration/projects/projects.utils';
 import type { EventBus } from '@n8n/utils/event-bus';
@@ -118,6 +120,7 @@ const toast = useToast();
 const message = useMessage();
 const locale = useI18n();
 const router = useRouter();
+const { isEmbedMode } = useEmbedMode();
 const route = useRoute();
 const telemetry = useTelemetry();
 const { isEnabled: isPrivateCredentialsEnabled } = usePrivateCredentials();
@@ -327,6 +330,12 @@ const hasDynamicCredentials = computed(() => {
 const workflowHasDependencies = computed(() => hasDependencies(props.data.id));
 
 async function onClick(event?: KeyboardEvent | PointerEvent) {
+	if (isEmbedMode.value) {
+		// The parent UI opens the workflow in its own tab (one iframe per workflow)
+		postToParent({ type: 'rapt:openWorkflow', workflowId: props.data.id, title: props.data.name });
+		return;
+	}
+
 	if (event?.ctrlKey || event?.metaKey) {
 		const route = router.resolve({
 			name: VIEWS.WORKFLOW,

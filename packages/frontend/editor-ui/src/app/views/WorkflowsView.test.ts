@@ -22,6 +22,7 @@ import userEvent from '@testing-library/user-event';
 import { waitFor, within } from '@testing-library/vue';
 import { createRouter, createWebHistory } from 'vue-router';
 import { useReadyToRunStore } from '@/features/workflows/readyToRun/stores/readyToRun.store';
+import { useInsightsStore } from '@/features/execution/insights/insights.store';
 import { EMBED_PAGE_SIZE, resetEmbedMode } from '@/app/composables/useEmbedMode';
 
 vi.mock('@/features/collaboration/projects/projects.api');
@@ -871,6 +872,34 @@ describe('embed mode', () => {
 
 		const card = getByTestId('resources-list-item-workflow');
 		expect(card.className).toContain('cardCompact');
+	});
+
+	it('should hide the insights summary in embed mode even when insights are enabled', async () => {
+		const insightsStore = mockedStore(useInsightsStore);
+		insightsStore.isSummaryEnabled = true;
+		vi.spyOn(projectPages, 'isOverviewSubPage', 'get').mockReturnValue(true);
+
+		const { queryByTestId } = renderComponent({ pinia });
+		await waitAllPromises();
+
+		expect(queryByTestId('insights-summary-tabs')).not.toBeInTheDocument();
+	});
+
+	it('should post rapt:openWorkflow to the parent instead of navigating when a workflow card is clicked', async () => {
+		const postMessage = vi.spyOn(window.parent, 'postMessage').mockImplementation(() => {});
+		const push = vi.spyOn(router, 'push');
+		const { getByTestId } = renderComponent({ pinia });
+		await waitAllPromises();
+		sessionStorage.setItem('n8n.embed.parentOrigin', 'http://parent.test');
+		push.mockClear();
+
+		await userEvent.click(getByTestId('resources-list-item-workflow'));
+
+		expect(postMessage).toHaveBeenCalledWith(
+			{ type: 'rapt:openWorkflow', workflowId: 'wf-1', title: 'Embed Workflow' },
+			'http://parent.test',
+		);
+		expect(push).not.toHaveBeenCalled();
 	});
 
 	it('should keep parentFolderId locked to raptFolder when searching', async () => {

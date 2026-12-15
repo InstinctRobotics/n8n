@@ -91,6 +91,7 @@ import {
 import type { PathItem } from '@n8n/design-system';
 import { useI18n } from '@n8n/i18n';
 import { EMBED_PAGE_SIZE, useEmbedMode } from '@/app/composables/useEmbedMode';
+import { postToParent } from '@/app/composables/useEmbedBridge';
 import { getResourcePermissions } from '@n8n/permissions';
 import { createEventBus } from '@n8n/utils/event-bus';
 import debounce from 'lodash/debounce';
@@ -1170,6 +1171,10 @@ const setFiltersFromQueryString = async () => {
 // Misc methods
 
 const addWorkflow = () => {
+	if (isEmbedMode.value) {
+		postToParent({ type: 'rapt:openWorkflow', new: true });
+		return;
+	}
 	uiStore.nodeViewInitialized = false;
 	void router.push({
 		name: VIEWS.NEW_WORKFLOW,
@@ -2150,6 +2155,10 @@ const onWorkflowMoved = async (payload: WorkflowListEventMap['workflow-moved']) 
 };
 
 const onCreateWorkflowClick = () => {
+	if (isEmbedMode.value) {
+		postToParent({ type: 'rapt:openWorkflow', new: true });
+		return;
+	}
 	void router.push({
 		name: VIEWS.NEW_WORKFLOW,
 		query: {
