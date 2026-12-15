@@ -1,0 +1,272 @@
+/*
+ * Embed mode (RAPT-OS iframe) light-theme palette overrides.
+ * Scoped to body.rapt-embed when light theme is active so non-embed mode
+ * and explicit/system dark theme remain untouched.
+ */
+
+/* stylelint-disable @n8n/css-var-naming */
+@mixin embed-light-palette {
+	// Brand / accent primitives (replaces slate-blue #3C5366 with graphite #2C3038)
+	--color--orange-50: #f4f2ee;
+	--color--orange-100: #eceae5;
+	--color--orange-150: #e3e0da;
+	--color--orange-200: #b8bac0;
+	--color--orange-250: #9a9da4;
+	--color--orange-300: #787b84;
+	--color--orange-400: #3b404a;
+	--color--orange-500: #2c3038;
+	--color--orange-600: #3b404a;
+	--color--orange-700: #202329;
+	--color--orange-800: #181a1f;
+	--color--orange-900: #111215;
+	--color--orange-950: #111215;
+	--color--orange-alpha-100: rgba(44, 48, 56, 0.1);
+	--color--orange-alpha-150: rgba(44, 48, 56, 0.15);
+	--color--orange-alpha-200: rgba(44, 48, 56, 0.2);
+	--color--orange-alpha-300: rgba(44, 48, 56, 0.3);
+	--color--orange-alpha-400: rgba(44, 48, 56, 0.4);
+	--color--orange-alpha-500: rgba(44, 48, 56, 0.5);
+	--color--orange-alpha-600: rgba(44, 48, 56, 0.6);
+	--color--orange-alpha-700: rgba(44, 48, 56, 0.7);
+	--color--orange-alpha-800: rgba(44, 48, 56, 0.8);
+	--color--orange-alpha-900: rgba(44, 48, 56, 0.9);
+	--color--orange-alpha-950: rgba(44, 48, 56, 0.95);
+
+	// Warm neutral primitives aligned to the 3-tone cream / graphite palette
+	--color--neutral-50: #eceae5;
+	--color--neutral-100: #f4f2ee;
+	--color--neutral-125: #f4f2ee;
+	--color--neutral-150: #f4f2ee;
+	--color--neutral-200: #e3e0da;
+	--color--neutral-250: #e3e0da;
+	--color--neutral-300: #d4d0c8;
+	--color--neutral-400: #b5b2aa;
+	--color--neutral-500: #9e9b93;
+	--color--neutral-600: #5e6068;
+	--color--neutral-700: #484a52;
+	--color--neutral-750: #484a52;
+	--color--neutral-800: #3b404a;
+	--color--neutral-850: #2c3038;
+	--color--neutral-900: #111215;
+	--color--neutral-950: #2c3038;
+
+	// Semantic brand, surface, border & text tokens
+	--background--brand: #2c3038;
+	--background--brand--hover: #3b404a;
+	--background--brand--active: #202329;
+	--background--brand--focus: #3b404a;
+	--background--brand--disabled: #e3e0da;
+
+	--background--surface: #fff;
+	--background--subtle: #f4f2ee;
+	--background--hover: rgba(44, 48, 56, 0.06);
+	--background--active: rgba(44, 48, 56, 0.1);
+	--background--focus: rgba(44, 48, 56, 0.1);
+	--background--disabled: #eceae5;
+
+	--border-color: #e3e0da;
+	--border-color--subtle: rgba(227, 224, 218, 0.7);
+	--border-color--strong: #cbc6be;
+	--border-color--stronger: #b3aea5;
+	--border-color--light: #e3e0da;
+
+	--icon-color: #5e6068;
+	--icon-color--subtle: #b5b2aa;
+	--icon-color--strong: #111215;
+
+	--text-color: #111215;
+	--text-color--subtle: #484a52;
+	--text-color--subtler: #5e6068;
+	--text-color--disabled: #8e9096;
+
+	--background--inverse: #2c3038;
+	--border-color--inverse: #3b404a;
+	--text-color--inverse: #fff;
+	--icon-color--inverse: #fff;
+
+	--focus--outline-color: rgba(44, 48, 56, 0.22);
+	--focus--border-color: #2c3038;
+
+	// Legacy compatibility tokens (used by tabs, links, checkboxes, cards, layouts)
+	--color--primary--h: 220;
+	--color--primary--s: 12%;
+	--color--primary--l: 20%;
+	--color--primary--shade-1: #3b404a;
+	--color--primary: #2c3038;
+	--color--primary--tint-1: #3b404a;
+	--color--primary--tint-2: #787b84;
+	--color--primary--tint-3: #f4f2ee;
+
+	--color--secondary--shade-1: #111215;
+	--color--secondary: #2c3038;
+	--color--secondary--tint-1: #5e6068;
+	--color--secondary--tint-2: #e3e0da;
+
+	--color--text--shade-1: #111215;
+	--color--text: #484a52;
+	--color--text--tint-1: #5e6068;
+	--color--text--tint-2: #8e9096;
+	--color--text--tint-3: #fff;
+
+	--color--foreground--shade-2: #5e6068;
+	--color--foreground--shade-1: #cbc6be;
+	--color--foreground: #e3e0da;
+	--color--foreground--tint-1: #f4f2ee;
+	--color--foreground--tint-2: #fff;
+
+	--color--background--shade-2: #2c3038;
+	--color--background--shade-1: #e3e0da;
+	--color--background: #f4f2ee;
+	--color--background--light-1: #f4f2ee;
+	--color--background--light-2: #eceae5;
+	--color--background--light-3: #fff;
+
+	// Canvas (preserve dot grid visibility and keep node category icon color untouched)
+	--canvas--color--background: #f4f2ee;
+	--canvas--dot--color: #9e9b93;
+	--canvas--read-only-line--color: #e3e0da;
+	--canvas--color--selected: #e3e0da;
+	--canvas--color--selected-transparent: rgba(44, 48, 56, 0.14);
+	--canvas--label--color: #484a52;
+	--canvas--label--color--background: rgba(244, 242, 238, 0.85);
+
+	--node--color--background: #fff;
+	--node--color--background--executing: #f4f2ee;
+	--node--color--background--executing-1: #f4f2ee;
+	--node--border-color--pinned: #2c3038;
+	--node--border-color--running: #2c3038;
+	--node--type-main--color: #5e6068;
+	--node--configurable-name--color: #111215;
+	--node--icon--color--orange-red: #3c5366;
+
+	// Buttons
+	--button--color--text--primary: #fff;
+	--button--border-color--primary: #2c3038;
+	--button--color--background--primary: #2c3038;
+	--button--border-color--primary--hover-active: #3b404a;
+	--button--color--background--primary--hover-active-focus: #3b404a;
+	--button--outline-color--primary--focus: rgba(44, 48, 56, 0.25);
+	--button--color--text--primary--disabled: rgba(255, 255, 255, 0.85);
+	--button--border-color--primary--disabled: #8a8d94;
+	--button--color--background--primary--disabled: #8a8d94;
+
+	--button--color--text--secondary: #111215;
+	--button--border-color--secondary: #e3e0da;
+	--button--color--background--secondary: #fff;
+	--button--color--text--secondary--hover-active-focus: #2c3038;
+	--button--border-color--secondary--hover-active-focus: #2c3038;
+	--button--color--background--secondary--hover: #f4f2ee;
+	--button--color--background--secondary--active-focus: #eceae5;
+	--button--outline-color--secondary--focus: rgba(44, 48, 56, 0.2);
+	--button--color--text--secondary--disabled: #8e9096;
+	--button--border-color--secondary--disabled: #e3e0da;
+
+	--button--color--text--highlight: #484a52;
+	--button--border-color--highlight: transparent;
+	--button--color--background--highlight: transparent;
+	--button--color--text--highlight--hover-active-focus: #2c3038;
+	--button--border-color--highlight--hover-active-focus: #f4f2ee;
+	--button--color--background--highlight--hover: #f4f2ee;
+	--button--color--background--highlight--active-focus: #eceae5;
+	--button--outline-color--highlight--focus: rgba(44, 48, 56, 0.2);
+	--button--color--text--highlight--disabled: #8e9096;
+
+	--button--color--text--highlight-fill: #111215;
+	--button--color--background--highlight-fill: #f4f2ee;
+	--button--color--text--highlight-fill--hover-active-focus: #2c3038;
+	--button--color--background--highlight-fill--hover: #eceae5;
+	--button--color--background--highlight-fill--active-focus: #e3e0da;
+	--button--outline-color--highlight-fill--focus: rgba(44, 48, 56, 0.2);
+
+	--text-button--color--text--secondary: #484a52;
+
+	--node-creator--button--color--text: #484a52;
+	--node-creator--button--color--text--hover: #2c3038;
+	--node-creator--button--border-color--hover: #2c3038;
+	--node-creator--button--color--background: #fff;
+
+	// Switches (toggles)
+	--switch--color--background: #b5b2aa;
+	--switch--color--background--active: #2c3038;
+	--switch--border-color: transparent;
+	--switch--toggle--color: #fff;
+
+	// Tables, tags, notifications, dialogs, menus, NDV, editors
+	--table--header--color--background: #f4f2ee;
+	--table--row--color--background: #fff;
+	--table--row--color--background--even: #f4f2ee;
+	--table--row--color--background--hover: #eceae5;
+
+	--notification--color--background: #fff;
+
+	--tag--color--background: #f4f2ee;
+	--tag--color--background--hover: #eceae5;
+	--tag--color--background--active: #e3e0da;
+	--tag--border-color: #e3e0da;
+	--tag--border-color--hover: #cbc6be;
+	--tag--border-color--active: #b3aea5;
+
+	--execution-card--border-color--new: #e3e0da;
+	--execution-card--border-color--unknown: #e3e0da;
+	--execution-card--color--background: #fff;
+	--execution-card--color--background--hover: #f4f2ee;
+	--execution-selector--color--background: #2c3038;
+	--execution-selector--color--text: #fff;
+
+	--run-data--color--background: #f4f2ee;
+	--ndv--run-data--color--background: #f4f2ee;
+	--ndv--droppable-parameter--color: #2c3038;
+	--ndv--droppable-parameter--color--background: rgba(44, 48, 56, 0.08);
+	--ndv--background--color: #fff;
+	--ndv--header--color: #f4f2ee;
+
+	--dialog--color--background: #fff;
+	--dialog--overlay--color--background: rgba(236, 234, 229, 0.8);
+	--block-ui--overlay--color: #2c3038;
+	--nps-survey--color--background: #2c3038;
+
+	--input-triple--color--background: #f4f2ee;
+
+	--expression-editor--color--background: #fff;
+	--expression-editor--modal--color--background: #f4f2ee;
+	--expression-editor--syntax-example--color: #f4f2ee;
+	--expression-editor--resolvable--color--background--pending: #f4f2ee;
+	--autocomplete--item--color--selected: #2c3038;
+	--autocomplete--infobox--color--background: #f4f2ee;
+
+	--code--color--background: #fff;
+	--code--color--background--readonly: #f4f2ee;
+	--code--gutter--color--background: #fff;
+	--code--color--foreground: #484a52;
+	--code--caret--color: #111215;
+	--json--highlight--color: #f4f2ee;
+
+	--color--info: #5e6068;
+	--color--info--tint-1: #e3e0da;
+	--color--info--tint-2: #f4f2ee;
+	--color--neutral: #e3e0da;
+	--color--neutral--light: #eceae5;
+	--link--color--secondary: #2c3038;
+	--link--color--secondary--hover: #3b404a;
+
+	--menu--color--background: #fff;
+	--menu--color--background--hover: #f4f2ee;
+	--menu--color--background--active: #f4f2ee;
+	--icon--color: #5e6068;
+	--icon--color--hover: #2c3038;
+
+	--grid--row--color--background--selected: #f4f2ee;
+	--grid--cell--border-color--editing: 2px solid #2c3038;
+	--command-bar-item--color--background--hover: #f4f2ee;
+}
+/* stylelint-enable @n8n/css-var-naming */
+
+body.rapt-embed[data-theme='light'] {
+	@include embed-light-palette;
+}
+
+@media not all and (prefers-color-scheme: dark) {
+	body.rapt-embed:not([data-theme]) {
+		@include embed-light-palette;
+	}
+}

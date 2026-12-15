@@ -1,4 +1,4 @@
-import { resetEmbedMode, syncEmbedMode, useEmbedMode } from './useEmbedMode';
+import { EMBED_ROOT_CLASS, resetEmbedMode, syncEmbedMode, useEmbedMode } from './useEmbedMode';
 
 describe('useEmbedMode', () => {
 	const originalTopDescriptor = Object.getOwnPropertyDescriptor(window, 'top');
@@ -175,6 +175,28 @@ describe('useEmbedMode', () => {
 			window.history.replaceState({}, '', '/?raptEmbed=1&raptParent=http%3A%2F%2Flocalhost%3A5173');
 
 			expect(useEmbedMode().parentOrigin.value).toBeNull();
+		});
+	});
+
+	describe('root body class', () => {
+		it('applies the embed root class to document.body only when embed mode is on', () => {
+			expect(document.body.classList.contains(EMBED_ROOT_CLASS)).toBe(false);
+
+			// Top-level window with raptEmbed=1 must not apply the class
+			window.history.replaceState({}, '', '/?raptEmbed=1');
+			useEmbedMode();
+			expect(document.body.classList.contains(EMBED_ROOT_CLASS)).toBe(false);
+
+			// Iframe with raptEmbed=1 applies the class
+			setWindowTop({});
+			window.history.replaceState({}, '', '/?raptEmbed=1');
+			useEmbedMode();
+			expect(document.body.classList.contains(EMBED_ROOT_CLASS)).toBe(true);
+
+			// Disabling via raptEmbed=0 removes the class
+			window.history.replaceState({}, '', '/?raptEmbed=0');
+			useEmbedMode();
+			expect(document.body.classList.contains(EMBED_ROOT_CLASS)).toBe(false);
 		});
 	});
 });
