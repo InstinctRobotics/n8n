@@ -6,6 +6,7 @@ export const EMBED_PROJECT_QUERY_PARAM = 'raptProject';
 export const EMBED_FOLDER_QUERY_PARAM = 'raptFolder';
 export const EMBED_PARENT_QUERY_PARAM = 'raptParent';
 export const EMBED_PAGE_SIZE = 100;
+export const EMBED_ROOT_CLASS = 'rapt-embed';
 
 const EMBED_MODE_STORAGE_KEY = 'n8n.embed.enabled';
 const EMBED_PROJECT_STORAGE_KEY = 'n8n.embed.projectId';
@@ -251,12 +252,20 @@ function resolveEmbedState(query?: EmbedQuerySource): EmbedModeState {
 	};
 }
 
+function syncEmbedRootClass(enabled: boolean): void {
+	if (typeof document === 'undefined' || !document.body) {
+		return;
+	}
+	document.body.classList.toggle(EMBED_ROOT_CLASS, enabled);
+}
+
 export function syncEmbedMode(query?: EmbedQuerySource): EmbedModeState {
 	const state = resolveEmbedState(query);
 	isEmbedModeState.value = state.isEmbedMode;
 	lockedProjectIdState.value = state.lockedProjectId;
 	lockedFolderIdState.value = state.lockedFolderId;
 	parentOriginState.value = state.parentOrigin;
+	syncEmbedRootClass(state.isEmbedMode);
 	return state;
 }
 
@@ -270,6 +279,7 @@ export function resetEmbedMode(): void {
 	lockedProjectIdState.value = null;
 	lockedFolderIdState.value = null;
 	parentOriginState.value = null;
+	syncEmbedRootClass(false);
 }
 
 export function useEmbedMode() {
