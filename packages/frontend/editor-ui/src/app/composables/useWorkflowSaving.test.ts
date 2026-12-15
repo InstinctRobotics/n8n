@@ -14,6 +14,7 @@ import { createTestingPinia } from '@pinia/testing';
 import { setActivePinia } from 'pinia';
 import { useNpsSurveyStore } from '@/app/stores/npsSurvey.store';
 import { useWorkflowsStore } from '@/app/stores/workflows.store';
+import { resetEmbedMode, syncEmbedMode } from '@/app/composables/useEmbedMode';
 import { useWorkflowsListStore } from '@/app/stores/workflowsList.store';
 import { useWorkflowSaveStore } from '@/app/stores/workflowSave.store';
 import { useBackendConnectionStore } from '@/app/stores/backendConnection.store';
@@ -326,6 +327,66 @@ describe('useWorkflowSaving', () => {
 			expect(confirm).not.toHaveBeenCalled();
 			expect(cancel).not.toHaveBeenCalled();
 			expect(next).toHaveBeenCalledWith();
+		});
+
+		describe('in embed mode', () => {
+			const originalTop = Object.getOwnPropertyDescriptor(window, 'top');
+
+			beforeEach(() => {
+				sessionStorage.clear();
+				resetEmbedMode();
+				Object.defineProperty(window, 'top', { configurable: true, get: () => ({}) });
+				window.history.replaceState({}, '', '/?raptEmbed=1');
+				syncEmbedMode();
+			});
+
+			afterEach(() => {
+				sessionStorage.clear();
+				resetEmbedMode();
+				window.history.replaceState({}, '', '/');
+				if (originalTop) Object.defineProperty(window, 'top', originalTop);
+			});
+
+			async function setup() {
+				const workflow = createTestWorkflow({ id: 'w-embed', nodes: [], active: false });
+				workflowsStore.setWorkflowId(workflow.id);
+				useWorkflowDocumentStore(createWorkflowDocumentId(workflow.id)).hydrate(workflow);
+				workflowsListStore.workflowsById = { [workflow.id]: workflow };
+				mockRoute.params = { workflowId: workflow.id };
+				useUIStore().markStateDirty();
+				const workflowSaving = useWorkflowSaving({ router });
+				return { workflow, workflowSaving };
+			}
+
+			it('saves without prompting and then leaves', async () => {
+				const { workflowSaving } = await setup();
+				const save = vi.spyOn(workflowSaving, 'saveCurrentWorkflow');
+				vi.spyOn(workflowsStore, 'updateWorkflow').mockResolvedValue({
+					...createTestWorkflow({ id: 'w-embed' }),
+					checksum: 'c',
+				});
+				const next = vi.fn();
+				const confirm = vi.fn().mockResolvedValue(true);
+
+				await workflowSaving.promptSaveUnsavedWorkflowChanges(next, { confirm });
+
+				expect(modalConfirmSpy).not.toHaveBeenCalled();
+				expect(confirm).toHaveBeenCalled();
+				expect(next).toHaveBeenCalledWith(true);
+				expect(useUIStore().stateIsDirty).toBe(false);
+				expect(save).toBeDefined();
+			});
+
+			it('stays on the page without prompting when the save fails', async () => {
+				const { workflowSaving } = await setup();
+				vi.spyOn(workflowsStore, 'updateWorkflow').mockRejectedValue(new Error('boom'));
+				const next = vi.fn();
+
+				await workflowSaving.promptSaveUnsavedWorkflowChanges(next, {});
+
+				expect(modalConfirmSpy).not.toHaveBeenCalled();
+				expect(next).toHaveBeenCalledWith(false);
+			});
 		});
 
 		it('should handle save failure and restore the route', async () => {
