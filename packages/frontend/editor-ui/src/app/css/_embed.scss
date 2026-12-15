@@ -270,3 +270,25 @@ body.rapt-embed[data-theme='light'] {
 		@include embed-light-palette;
 	}
 }
+
+body.rapt-embed {
+	// Size PageViewLayout main.content to the remaining flex column height so
+	// header + content fill the iframe cleanly without height: 100% overflow.
+	[class*='wrapper'][class*='embed'] > main[class*='content'] {
+		flex: 1 1 auto;
+		min-height: 0;
+		height: auto;
+	}
+
+	// Let the paginated list items stretch to fill the viewport height and
+	// collapse the empty pagination wrapper (plus its flex gap) on single-page views.
+	[class*='paginatedListWrapper'] > [class*='listItems'] {
+		flex: 1 1 auto;
+		min-height: 0;
+	}
+
+	[class*='paginatedListWrapper'] > [class*='listPagination']:empty {
+		display: none;
+		margin-bottom: 0;
+	}
+}
