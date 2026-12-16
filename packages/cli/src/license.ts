@@ -280,9 +280,7 @@ export class License implements LicenseProvider {
 	isLicensed(feature: BooleanLicenseFeature) {
 		if (
 			feature === LICENSE_FEATURES.API_DISABLED ||
-			feature === 'feat:apiDisabled' ||
-			feature === LICENSE_FEATURES.SHOW_NON_PROD_BANNER ||
-			feature === 'feat:showNonProdBanner'
+			feature === LICENSE_FEATURES.SHOW_NON_PROD_BANNER
 		) {
 			return false;
 		}
