@@ -23,6 +23,9 @@ services:
       - ${HOME}/ws/n8n-nodes/provision_api_key.py:/home/node/provision_api_key.py:ro
       - ${HOME}/ws/n8n-nodes/dev-rebuild-native.sh:/home/node/dev-rebuild-native.sh:ro
       - ${HOME}/ws/n8n-nodes/hooks:/home/node/hooks:ro
-      # stessa cartella progetti di rapt-os-api in dev (BP_PROJECTS_DIR): l'auto-import del fork legge /home/node/projects
-      - ${BP_PROJECTS_DIR:-${HOME}/.local/share/rapt-os/projects}:/home/node/projects
+      # Stessa cartella progetti di rapt-os-api. Con `rapt dev up` l'API scrive in /var/lib/rapt-os/projects (BP_PROJECTS_DIR
+      # arriva dall'env_file del launcher, che qui non è visibile): un default diverso fa vedere a n8n altri progetti, e il
+      # reconcile all'avvio archivia come orfani i workflow del progetto in uso. Fuori dal launcher (API avviata a mano con
+      # `make up`, che usa ~/.local/share/rapt-os/projects) esportare RAPT_PROJECTS_DIR o BP_PROJECTS_DIR con la stessa cartella.
+      - ${BP_PROJECTS_DIR:-${RAPT_PROJECTS_DIR:-/var/lib/rapt-os/projects}}:/home/node/projects
     command: /bin/sh /home/node/entrypoint.sh
