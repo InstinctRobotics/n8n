@@ -19,11 +19,14 @@ export async function tableSearch(
 
 	const skip = prevPaginationToken === undefined ? 0 : parseInt(prevPaginationToken, 10);
 	const take = 100;
-	const filter = filterString === undefined ? {} : { filter: { name: filterString.toLowerCase() } };
+	// Only list tables of the project the workflow belongs to
 	const result = await proxy.getManyAndCount({
 		skip,
 		take,
-		...filter,
+		filter: {
+			projectId: proxy.getProjectId(),
+			...(filterString === undefined ? {} : { name: filterString.toLowerCase() }),
+		},
 	});
 
 	const results = result.data.map((row) => {
