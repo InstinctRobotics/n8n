@@ -1,7 +1,9 @@
 import type { DataTableListOptions, ListDataTableQueryDto } from '@n8n/api-types';
 import { Logger } from '@n8n/backend-common';
 import type { User } from '@n8n/db';
-import { Service } from '@n8n/di';
+import { GlobalConfig } from '@n8n/config';
+import { WorkflowRepository } from '@n8n/db';
+import { Container, Service } from '@n8n/di';
 import { type Scope } from '@n8n/permissions';
 import {
 	AddDataTableColumnOptions,
@@ -31,6 +33,7 @@ import { InstanceWriteAccessService } from '@/services/instance-write-access.ser
 import { OwnershipService } from '@/services/ownership.service';
 
 import { DataTableAggregateService } from './data-table-aggregate.service';
+import { folderTablePrefix, pageByNamePrefix } from './data-table-folder-prefix';
 import { DataTableService } from './data-table.service';
 import { DataTableNotFoundError } from './errors/data-table-not-found.error';
 
@@ -86,7 +89,19 @@ export class DataTableProxyService implements DataTableProxyProvider {
 		this.validateRequest(node);
 		projectId = projectId ?? (await this.getProjectId(workflow));
 
-		return this.makeAggregateOperations(projectId);
+		return this.makeAggregateOperations(projectId, await this.getFolderPrefix(workflow));
+	}
+
+	/** Prefix of the tables the workflow's folder may see (off unless N8N_DATA_TABLES_FOLDER_PREFIX is set). */
+	private async getFolderPrefix(workflow: Workflow): Promise<string | undefined> {
+		const separator = Container.get(GlobalConfig).dataTable.folderPrefixSeparator;
+		if (!separator || !workflow.id) return undefined;
+		const entity = await Container.get(WorkflowRepository).findOne({
+			where: { id: workflow.id },
+			relations: ['parentFolder'],
+			select: { id: true, parentFolder: { id: true, name: true } },
+		});
+		return folderTablePrefix(entity?.parentFolder?.name, separator);
 	}
 
 	async getDataTableProxy(
@@ -253,7 +268,10 @@ export class DataTableProxyService implements DataTableProxyProvider {
 		};
 	}
 
-	private makeAggregateOperations(projectId: string): IDataTableProjectAggregateService {
+	private makeAggregateOperations(
+		projectId: string,
+		namePrefix?: string,
+	): IDataTableProjectAggregateService {
 		const dataTableService = this.dataTableService;
 		return {
 			getProjectId() {
@@ -265,7 +283,16 @@ export class DataTableProxyService implements DataTableProxyProvider {
 					...options,
 					filter: { projectId, ...(options.filter ?? {}) },
 				};
-				return await dataTableService.getManyAndCount(serviceOptions);
+				if (namePrefix === undefined) return await dataTableService.getManyAndCount(serviceOptions);
+
+				// Folder-scoped tables: the name filter is a "contains", so narrow with it, then keep the real prefix matches.
+				const { skip, take, ...rest } = serviceOptions;
+				const userNames = [rest.filter?.name ?? []].flat();
+				const all = await dataTableService.getManyAndCount({
+					...rest,
+					filter: { ...rest.filter, name: [namePrefix, ...userNames] },
+				});
+				return pageByNamePrefix(all.data, namePrefix, skip, take);
 			},
 
 			async createDataTable(options: CreateDataTableOptions): Promise<DataTable> {

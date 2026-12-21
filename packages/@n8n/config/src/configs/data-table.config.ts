@@ -31,6 +31,14 @@ export class DataTableConfig {
 	@Env('N8N_DATA_TABLES_UPLOAD_MAX_FILE_SIZE_BYTES')
 	uploadMaxFileSize?: number;
 
+	/**
+	 * When set (for example `__`), a workflow only sees the data tables whose name starts with
+	 * `<name of the workflow's parent folder><separator>` in the Data table node's table picker and name lookup.
+	 * Empty (default) disables the filter. Lets one n8n project host several folder-scoped sets of tables.
+	 */
+	@Env('N8N_DATA_TABLES_FOLDER_PREFIX')
+	folderPrefixSeparator: string = '';
+
 	/** Interval in milliseconds between cleanup runs for orphaned upload files. Default: 1 minute. */
 	@Env('N8N_DATA_TABLES_CLEANUP_INTERVAL_MS')
 	cleanupIntervalMs: number = 1 * Time.minutes.toMilliseconds;

@@ -10,6 +10,7 @@ services:
     working_dir: /usr/local/lib/node_modules/n8n
     environment:
       - N8N_CUSTOM_EXTENSIONS=/home/node/.n8n/custom
+      - N8N_DATA_TABLES_FOLDER_PREFIX=__
       # hook del controllo esecuzioni come nella release (il modulo del gate e' nei nodi montati sotto)
       - EXTERNAL_HOOK_FILES=/home/node/hooks/rapt-hooks.js
     volumes:
