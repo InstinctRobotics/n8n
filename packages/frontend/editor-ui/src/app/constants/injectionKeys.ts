@@ -95,3 +95,5 @@ export type EditorEnabledFeatures = Partial<Record<EditorFeature, boolean>> & {
 };
 export const EditorEnabledFeaturesKey: InjectionKey<Readonly<Ref<EditorEnabledFeatures>>> =
 	Symbol('EditorEnabledFeatures');
+export const EmbedToolbarTargetKey: InjectionKey<Ref<HTMLElement | null>> =
+	Symbol('EmbedToolbarTarget');

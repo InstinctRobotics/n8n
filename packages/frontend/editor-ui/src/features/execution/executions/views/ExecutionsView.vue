@@ -20,6 +20,7 @@ import PageViewLayout from '@/app/components/layouts/PageViewLayout.vue';
 import ResourcesListEmptyState from '@/app/components/layouts/ResourcesListEmptyState.vue';
 import ResourcesListLoadingState from '@/app/components/layouts/ResourcesListLoadingState.vue';
 import { useWorkflowsEmptyState } from '@/features/workflows/composables/useWorkflowsEmptyState';
+import { useEmbedMode } from '@/app/composables/useEmbedMode';
 import { VIEWS } from '@/app/constants';
 
 const route = useRoute();
@@ -36,6 +37,7 @@ const workflowDocumentStore = injectWorkflowDocumentStore();
 
 const overview = useProjectPages();
 const { readOnlyEnv, projectPermissions } = useWorkflowsEmptyState();
+const { isEmbedMode } = useEmbedMode();
 
 const { executionsCount, concurrentExecutionsCount, filters, allExecutions } =
 	storeToRefs(executionsStore);
@@ -142,7 +144,7 @@ async function onExecutionStop() {
 	/>
 	<PageViewLayout v-else-if="hasNoWorkflows">
 		<template #header>
-			<ProjectHeader>
+			<ProjectHeader :hide-create-button="isEmbedMode">
 				<InsightsSummary
 					v-if="overview.isOverviewSubPage && insightsStore.isSummaryEnabled"
 					:loading="insightsStore.weeklySummary.isLoading"
@@ -171,7 +173,7 @@ async function onExecutionStop() {
 		@execution:stop="onExecutionStop"
 		@update:filters="onUpdateFilters"
 	>
-		<ProjectHeader>
+		<ProjectHeader :hide-create-button="isEmbedMode">
 			<InsightsSummary
 				v-if="overview.isOverviewSubPage && insightsStore.isSummaryEnabled"
 				:loading="insightsStore.weeklySummary.isLoading"

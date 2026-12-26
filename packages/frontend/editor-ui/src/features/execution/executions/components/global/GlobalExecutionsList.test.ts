@@ -19,6 +19,7 @@ import { waitFor } from '@testing-library/vue';
 import { useSettingsStore } from '@n8n/stores/settings.store';
 import { useExecutionsStore } from '../../executions.store';
 import type { ExecutionFilterType, ExecutionSummaryWithScopes } from '../../executions.types';
+import { resetEmbedMode } from '@/app/composables/useEmbedMode';
 
 vi.mock('vue-router', () => ({
 	useRoute: vi.fn().mockReturnValue({
@@ -245,5 +246,42 @@ describe('GlobalExecutionsList', () => {
 		});
 
 		expect(getByTestId('concurrent-executions-header')).toBeVisible();
+	});
+
+	describe('embed mode', () => {
+		const originalTopDescriptor = Object.getOwnPropertyDescriptor(window, 'top');
+
+		afterEach(() => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			window.history.replaceState({}, '', '/');
+			if (originalTopDescriptor) {
+				Object.defineProperty(window, 'top', originalTopDescriptor);
+			}
+		});
+
+		it('should apply embed wrapper styling when embed mode is active and omit it otherwise', () => {
+			const { container: normalContainer } = renderComponent({
+				props: {
+					executions: executionsData[0].results as ExecutionSummaryWithScopes[],
+					filters: {} as ExecutionFilterType,
+				},
+			});
+			expect(normalContainer.firstElementChild?.className).not.toContain('embed');
+
+			Object.defineProperty(window, 'top', {
+				configurable: true,
+				get: () => ({}),
+			});
+			window.history.replaceState({}, '', '/?raptEmbed=1&raptProject=1');
+
+			const { container: embedContainer } = renderComponent({
+				props: {
+					executions: executionsData[0].results as ExecutionSummaryWithScopes[],
+					filters: {} as ExecutionFilterType,
+				},
+			});
+			expect(embedContainer.firstElementChild?.className).toContain('embed');
+		});
 	});
 });

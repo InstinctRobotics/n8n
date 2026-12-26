@@ -23,6 +23,7 @@ import NodeCreatorShortcutCoachmark from '../components/NodeCreatorShortcutCoach
 import { useNodeCreatorShortcutCoachmark } from '../composables/useNodeCreatorShortcutCoachmark';
 import { useI18n } from '@n8n/i18n';
 import { useTelemetry } from '@n8n/composables/useTelemetry';
+import { useEmbedMode } from '@/app/composables/useEmbedMode';
 import { useAssistantStore } from '@/features/ai/assistant/assistant.store';
 import { useChatPanelStore } from '@/features/ai/assistant/chatPanel.store';
 
@@ -64,6 +65,7 @@ const setupPanelStore = useSetupPanelStore();
 const i18n = useI18n();
 const telemetry = useTelemetry();
 const assistantStore = useAssistantStore();
+const { isEmbedMode } = useEmbedMode();
 const chatPanelStore = useChatPanelStore();
 const workflowId = useWorkflowId();
 const settingsStore = useSettingsStore();
@@ -233,7 +235,7 @@ function openCommandBar(event: MouseEvent) {
 		Clicking hands the current workflow off to a new Instance AI thread. -->
 		<N8nButton
 			v-if="
-				chatPanelStore.isEditableCanvasView && instanceAi && !!instanceAiCapability.openWorkflow
+				!isEmbedMode && chatPanelStore.isEditableCanvasView && instanceAi && !!instanceAiCapability.openWorkflow
 			"
 			variant="subtle"
 			icon-only
@@ -251,7 +253,9 @@ function openCommandBar(event: MouseEvent) {
 		</N8nButton>
 		<!-- Legacy assistant/builder button — only while Instance AI is off. -->
 		<N8nTooltip
-			v-if="chatPanelStore.isEditableCanvasView && (aiAssistant || aiBuilder) && !instanceAi"
+			v-if="
+				!isEmbedMode && chatPanelStore.isEditableCanvasView && (aiAssistant || aiBuilder) && !instanceAi
+			"
 			placement="left"
 		>
 			<template #content> {{ i18n.baseText('aiAssistant.tooltip') }}</template>

@@ -23,7 +23,8 @@ import { setLanguage } from '@n8n/i18n';
 import { useRootStore } from '@n8n/stores/useRootStore';
 import axios from 'axios';
 import { computed, onMounted, provide, ref, shallowRef, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
+import { useEmbedBridge } from '@/app/composables/useEmbedBridge';
 import { useStyles } from '@n8n/composables/useStyles';
 import { useExposeCssVar } from '@/app/composables/useExposeCssVar';
 import { useFloatingUiOffsets } from '@/app/composables/useFloatingUiOffsets';
@@ -35,6 +36,7 @@ import type {
 } from '@/app/stores/workflowDocument.store';
 
 const route = useRoute();
+const router = useRouter();
 const rootStore = useRootStore();
 const settingsStore = useSettingsStore();
 
@@ -43,6 +45,9 @@ const currentWorkflowDocumentStore = shallowRef<WorkflowDocumentStore | null>(nu
 
 provide(WorkflowIdKey, workflowId);
 provide(WorkflowDocumentStoreKey, currentWorkflowDocumentStore);
+
+// Embed mode only: talk to the parent window (route, title, save state, flush requests)
+useEmbedBridge({ router, getWorkflowName: () => currentWorkflowDocumentStore.value?.name });
 
 // App.vue provides WorkflowDocumentStoreKey, so it cannot inject it. Expose the
 // current workflow document id (null when no workflow is loaded, e.g.

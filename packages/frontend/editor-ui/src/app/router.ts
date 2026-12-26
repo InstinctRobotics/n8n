@@ -20,6 +20,8 @@ import { initializeAuthenticatedFeatures, initializeCore } from '@/app/init';
 import { tryToParseNumber } from '@/app/utils/typesUtils';
 import { getSanitizedCurrentPath } from '@/app/utils/urlUtils';
 import { projectsRoutes } from '@/features/collaboration/projects/projects.routes';
+import { syncEmbedMode } from '@/app/composables/useEmbedMode';
+import { resolveEmbedNavigationGuard } from '@/app/utils/embedRouterGuard';
 import { MfaRequiredError, setUnauthorizedHandler } from '@n8n/rest-api-client';
 import { handleSessionExpired } from '@/app/utils/handleSessionExpired';
 import { useRecentResources } from '@/features/shared/commandBar/composables/useRecentResources';
@@ -1196,6 +1198,8 @@ setUnauthorizedHandler((baseURL) => {
 
 router.beforeEach(async (to: RouteLocationNormalized, from, next) => {
 	try {
+		syncEmbedMode(to.query);
+
 		try {
 			/**
 			 * Initialize application core
@@ -1246,6 +1250,11 @@ router.beforeEach(async (to: RouteLocationNormalized, from, next) => {
 			if (nextCalled) {
 				return;
 			}
+		}
+
+		const embedRedirect = await resolveEmbedNavigationGuard(to);
+		if (embedRedirect) {
+			return next(embedRedirect);
 		}
 
 		return next();

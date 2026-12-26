@@ -24,6 +24,7 @@ import GlobalExecutionsListItem from './GlobalExecutionsListItem.vue';
 
 import { N8nButton, N8nCheckbox, N8nTableBase } from '@n8n/design-system';
 import { ElSkeletonItem } from 'element-plus';
+import { useEmbedMode } from '@/app/composables/useEmbedMode';
 
 const props = withDefaults(
 	defineProps<{
@@ -49,6 +50,7 @@ const workflowsListStore = useWorkflowsListStore();
 const executionsStore = useExecutionsStore();
 const settingsStore = useSettingsStore();
 const pageRedirectionHelper = usePageRedirectionHelper();
+const { isEmbedMode } = useEmbedMode();
 
 const autoRefresh = computed({
 	get: () => executionsStore.autoRefresh,
@@ -342,7 +344,7 @@ const goToUpgrade = () => {
 </script>
 
 <template>
-	<div :class="$style.execListWrapper">
+	<div :class="[$style.execListWrapper, isEmbedMode && $style.embed]">
 		<slot />
 		<div :class="$style.execListHeaderControls">
 			<ConcurrentExecutionsHeader
@@ -488,6 +490,12 @@ const goToUpgrade = () => {
 	overflow: hidden;
 	width: 100%;
 	max-width: var(--content-container--width);
+}
+
+.embed {
+	max-width: none;
+	padding: var(--spacing--xs) var(--spacing--sm) 0;
+	box-sizing: border-box;
 }
 
 .execList {

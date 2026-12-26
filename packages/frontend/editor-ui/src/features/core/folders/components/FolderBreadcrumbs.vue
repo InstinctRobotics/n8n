@@ -7,6 +7,7 @@ import { useFoldersStore } from '../folders.store';
 import type { FolderPathItem, FolderShortInfo } from '../folders.types';
 import type { IUser } from 'n8n-workflow';
 import ProjectBreadcrumb from '@/features/core/folders/components/ProjectBreadcrumb.vue';
+import { useEmbedMode } from '@/app/composables/useEmbedMode';
 import {
 	N8nBreadcrumbs,
 	N8nDropdownMenu,
@@ -55,6 +56,7 @@ const i18n = useI18n();
 
 const projectsStore = useProjectsStore();
 const foldersStore = useFoldersStore();
+const { isEmbedMode, lockedFolderId } = useEmbedMode();
 
 const hiddenBreadcrumbsItemsAsync = ref<Promise<PathItem[]>>(new Promise(() => {}));
 
@@ -111,27 +113,41 @@ const menuItems = computed<Array<DropdownMenuItemProps<string, MenuItemData>>>((
 const visibleBreadcrumbsItems = computed<FolderPathItem[]>(() => {
 	visibleIds.value.clear();
 	if (!props.currentFolder || isSharedContext.value) return [];
+	if (isEmbedMode.value && lockedFolderId.value && props.currentFolder.id === lockedFolderId.value) {
+		visibleIds.value.add(props.currentFolder.id);
+		return [];
+	}
 
 	const items: FolderPathItem[] = [];
 	// Only show parent folder if we are showing 2 levels of visible breadcrumbs
-	const parent =
+	const rawParent =
 		props.visibleLevels === 2
 			? foldersStore.getCachedFolder(props.currentFolder.parentFolder ?? '')
 			: null;
+	const parent =
+		isEmbedMode.value && lockedFolderId.value && rawParent?.id === lockedFolderId.value
+			? null
+			: rawParent;
 
 	if (parent) {
+		const hideAncestors = isEmbedMode.value && lockedFolderId.value && parent.parentFolder === lockedFolderId.value;
 		items.push({
 			id: parent.id,
 			label: parent.name,
 			href: `/projects/${currentProject.value?.id}/folders/${parent.id}/workflows`,
-			parentFolder: parent.parentFolder,
+			parentFolder: hideAncestors ? undefined : parent.parentFolder,
 		});
 		visibleIds.value.add(parent.id);
 	}
+	const hideCurrentAncestors =
+		isEmbedMode.value &&
+		lockedFolderId.value &&
+		(props.currentFolder.parentFolder === lockedFolderId.value ||
+			rawParent?.id === lockedFolderId.value);
 	items.push({
 		id: props.currentFolder.id,
 		label: props.currentFolder.name,
-		parentFolder: props.currentFolder.parentFolder,
+		parentFolder: hideCurrentAncestors && !parent ? undefined : props.currentFolder.parentFolder,
 		href: props.currentFolderAsLink
 			? `/projects/${currentProject.value?.id}/folders/${props.currentFolder.id}/workflows`
 			: undefined,
@@ -159,7 +175,17 @@ const fetchHiddenBreadCrumbsItems = async () => {
 				props.currentFolder.parentFolder,
 				{ addLinks: true },
 			);
-			const filtered = (await loadedItems).filter((item) => !visibleIds.value.has(item.id));
+			let resolvedItems = await loadedItems;
+			if (isEmbedMode.value) {
+				resolvedItems = resolvedItems.filter((item) => item.id !== currentProject.value?.id);
+				if (lockedFolderId.value) {
+					const lockedIdx = resolvedItems.findIndex((item) => item.id === lockedFolderId.value);
+					if (lockedIdx !== -1) {
+						resolvedItems = resolvedItems.slice(lockedIdx + 1);
+					}
+				}
+			}
+			const filtered = resolvedItems.filter((item) => !visibleIds.value.has(item.id));
 			hiddenBreadcrumbsItemsAsync.value = Promise.resolve(filtered);
 		} catch (error) {
 			hiddenBreadcrumbsItemsAsync.value = Promise.resolve([]);
@@ -238,7 +264,7 @@ onBeforeUnmount(() => {
 			@item-hover="onItemHover"
 			@item-drop="emit('itemDrop', $event)"
 		>
-			<template v-if="currentProject" #prepend>
+			<template v-if="currentProject && !isEmbedMode" #prepend>
 				<ProjectBreadcrumb
 					:current-project="currentProject"
 					:is-dragging="isDragging"
@@ -251,7 +277,10 @@ onBeforeUnmount(() => {
 			</template>
 		</N8nBreadcrumbs>
 		<!-- If there is no current folder, just show project badge -->
-		<div v-else-if="currentProject || isSharedContext" :class="$style['home-project']">
+		<div
+			v-else-if="(currentProject || isSharedContext) && !isEmbedMode"
+			:class="$style['home-project']"
+		>
 			<ProjectBreadcrumb
 				:current-project="currentProject"
 				:is-shared="isSharedContext"

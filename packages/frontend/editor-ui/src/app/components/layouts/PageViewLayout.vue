@@ -1,11 +1,15 @@
 <script lang="ts" setup>
+import { useEmbedMode } from '@/app/composables/useEmbedMode';
+
 const { fullWidth = false } = defineProps<{
 	fullWidth?: boolean;
 }>();
+
+const { isEmbedMode } = useEmbedMode();
 </script>
 
 <template>
-	<div :class="[$style.wrapper, fullWidth ? $style.fullWidth : '']">
+	<div :class="[$style.wrapper, fullWidth ? $style.fullWidth : '', isEmbedMode ? $style.embed : '']">
 		<slot name="header" />
 		<main :class="$style.content">
 			<slot />
@@ -32,6 +36,11 @@ const { fullWidth = false } = defineProps<{
 .fullWidth {
 	max-width: none;
 	padding-inline: var(--spacing--md);
+}
+
+.embed {
+	max-width: none;
+	padding: var(--spacing--xs) var(--spacing--sm) 0;
 }
 
 .content {

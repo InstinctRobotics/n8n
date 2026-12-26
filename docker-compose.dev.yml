@@ -1,0 +1,32 @@
+# Override di sviluppo per `rapt dev up n8n`: il servizio si chiama `n8n` come nella release e lo sostituisce con
+# la build locale del fork (compiled/) su node:22, piu' i nodi RAPT compilati di n8n-nodes. Si fonde con il compose di
+# release (le variabili d'ambiente, la rete e i volumi dati restano quelli della release).
+# Prima: pnpm build in questo repo (compiled/) e build di n8n-nodes/custom_nodes (dist/, node_modules/).
+services:
+  n8n:
+    image: node:22-trixie
+    # come il servizio di release: con una rete di compose i due file si fondono male (network_mode e networks si escludono)
+    network_mode: host
+    working_dir: /usr/local/lib/node_modules/n8n
+    environment:
+      - N8N_CUSTOM_EXTENSIONS=/home/node/.n8n/custom
+      - N8N_DATA_TABLES_FOLDER_PREFIX=__
+      # hook del controllo esecuzioni come nella release (il modulo del gate e' nei nodi montati sotto)
+      - EXTERNAL_HOOK_FILES=/home/node/hooks/rapt-hooks.js
+    volumes:
+      - ${HOME}/ws/n8n/compiled:/usr/local/lib/node_modules/n8n
+      - ${HOME}/ws/n8n-nodes/custom_nodes/dist:/home/node/.n8n/custom/n8n-nodes-robot-controller
+      - ${HOME}/ws/n8n-nodes/custom_nodes/node_modules:/home/node/.n8n/custom/node_modules
+      # avvio identico alla release: entrypoint.sh di n8n-nodes (db-check e backup, reconcile cartella <-> DB,
+      # tutto disattivato al boot, watcher che riscrive le modifiche nei file del progetto, chiave API)
+      - ${HOME}/ws/n8n-nodes/entrypoint.sh:/home/node/entrypoint.sh:ro
+      - ${HOME}/ws/n8n-nodes/project_workflows.py:/home/node/project_workflows.py:ro
+      - ${HOME}/ws/n8n-nodes/provision_api_key.py:/home/node/provision_api_key.py:ro
+      - ${HOME}/ws/n8n-nodes/dev-rebuild-native.sh:/home/node/dev-rebuild-native.sh:ro
+      - ${HOME}/ws/n8n-nodes/hooks:/home/node/hooks:ro
+      # Stessa cartella progetti di rapt-os-api. Con `rapt dev up` l'API scrive in /var/lib/rapt-os/projects (BP_PROJECTS_DIR
+      # arriva dall'env_file del launcher, che qui non è visibile): un default diverso fa vedere a n8n altri progetti, e il
+      # reconcile all'avvio archivia come orfani i workflow del progetto in uso. Fuori dal launcher (API avviata a mano con
+      # `make up`, che usa ~/.local/share/rapt-os/projects) esportare RAPT_PROJECTS_DIR o BP_PROJECTS_DIR con la stessa cartella.
+      - ${BP_PROJECTS_DIR:-${RAPT_PROJECTS_DIR:-/var/lib/rapt-os/projects}}:/home/node/projects
+    command: /bin/sh /home/node/entrypoint.sh

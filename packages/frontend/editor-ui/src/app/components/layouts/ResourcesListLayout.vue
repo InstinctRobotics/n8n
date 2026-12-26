@@ -1,5 +1,5 @@
 <script lang="ts" setup generic="ResourceType extends Resource = Resource">
-import { computed, nextTick, ref, onMounted, watch, onBeforeUnmount } from 'vue';
+import { computed, nextTick, provide, ref, onMounted, watch, onBeforeUnmount } from 'vue';
 
 import PageViewLayout from '@/app/components/layouts/PageViewLayout.vue';
 import PageViewLayoutList from '@/app/components/layouts/PageViewLayoutList.vue';
@@ -16,16 +16,21 @@ import type { BaseFilters, Resource, SortingAndPaginationUpdates } from '@/Inter
 import { isSharedResource, isResourceSortableByDate } from '@/app/utils/typeGuards';
 import { type LocalStorageTabKey, useN8nLocalStorage } from '@/app/composables/useN8nLocalStorage';
 import { useResourcesListI18n } from '@/app/composables/useResourcesListI18n';
+import { EMBED_PAGE_SIZE, useEmbedMode } from '@/app/composables/useEmbedMode';
+import { EmbedToolbarTargetKey } from '@/app/constants/injectionKeys';
+import { useI18n } from '@n8n/i18n';
 
 import {
 	N8nDatatable,
 	N8nIcon,
+	N8nIconButton,
 	N8nInfoTip,
 	N8nInput,
 	N8nLink,
 	N8nLoading,
 	N8nOption,
 	N8nPagination,
+	N8nPopover,
 	N8nRecycleScroller,
 	N8nSelect,
 	N8nText,
@@ -41,6 +46,10 @@ const router = useRouter();
 const { callDebounced } = useDebounce();
 const telemetry = useTelemetry();
 const n8nLocalStorage = useN8nLocalStorage();
+const i18n = useI18n();
+const { isEmbedMode } = useEmbedMode();
+const embedToolbarTarget = ref<HTMLElement | null>(null);
+provide(EmbedToolbarTargetKey, embedToolbarTarget);
 
 const props = withDefaults(
 	defineProps<{
@@ -101,18 +110,24 @@ const props = withDefaults(
 
 const { getResourceText } = useResourcesListI18n(props.resourceKey);
 
+const effectiveCustomPageSize = computed(() =>
+	isEmbedMode.value ? EMBED_PAGE_SIZE : props.customPageSize,
+);
+
 const sortBy = ref(props.sortOptions[0]);
 const hasFilters = ref(false);
 const currentPage = ref(1);
-const rowsPerPage = ref<number>(props.customPageSize);
+const rowsPerPage = ref<number>(effectiveCustomPageSize.value);
 const resettingFilters = ref(false);
 const search = ref<HTMLElement | null>(null);
 const listWrapperRef = ref<HTMLElement | null>(null);
 const listItemsRef = ref<HTMLElement | null>(null);
+const isSearchExpanded = ref(false);
+const isSortPopoverOpen = ref(false);
 
 // Preferred sorting and page size
 // These refs store the values that are set by the user and preserved in local storage
-const preferredPageSize = ref<number>(props.customPageSize);
+const preferredPageSize = ref<number>(effectiveCustomPageSize.value);
 const preferredSort = ref<string>(props.sortOptions[0]);
 
 const emit = defineEmits<{
@@ -284,7 +299,12 @@ watch(
 
 watch(
 	() => filtersModel.value.search,
-	() => callDebounced(sendFiltersTelemetry, { debounceTime: 1000, trailing: true }, 'search'),
+	(value) => {
+		if (value) {
+			isSearchExpanded.value = true;
+		}
+		callDebounced(sendFiltersTelemetry, { debounceTime: 1000, trailing: true }, 'search');
+	},
 );
 
 watch(
@@ -329,8 +349,30 @@ const captureSearchHotKey = (e: KeyboardEvent) => {
 	if (!props.uiConfig.searchEnabled) return;
 	if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
 		e.preventDefault();
-		focusSearchInput();
+		if (isEmbedMode.value && !isSearchExpanded.value) {
+			isSearchExpanded.value = true;
+			void nextTick().then(focusSearchInput);
+		} else {
+			focusSearchInput();
+		}
 	}
+};
+
+const expandSearch = async () => {
+	isSearchExpanded.value = true;
+	await nextTick();
+	focusSearchInput();
+};
+
+const collapseSearchIfEmpty = () => {
+	if (!filtersModel.value.search) {
+		isSearchExpanded.value = false;
+	}
+};
+
+const onSelectEmbedSort = async (sortOption: string) => {
+	isSortPopoverOpen.value = false;
+	await setSorting(sortOption);
 };
 
 const focusSearchInput = () => {
@@ -368,10 +410,11 @@ const hasAppliedFilters = (): boolean => {
 };
 
 const setRowsPerPage = async (numberOfRowsPerPage: number) => {
-	rowsPerPage.value = numberOfRowsPerPage;
+	const targetRowsPerPage = isEmbedMode.value ? EMBED_PAGE_SIZE : numberOfRowsPerPage;
+	rowsPerPage.value = targetRowsPerPage;
 	await savePaginationPreferences();
 	emit('update:pagination-and-sort', {
-		pageSize: numberOfRowsPerPage,
+		pageSize: targetRowsPerPage,
 	});
 };
 
@@ -502,7 +545,11 @@ const savePaginationPreferences = async () => {
 
 	// Only update sort & page size if they are different from the default values
 	// otherwise, remove them from the query
-	if (rowsPerPage.value !== preferredPageSize.value) {
+	if (isEmbedMode.value) {
+		rowsPerPage.value = EMBED_PAGE_SIZE;
+		preferredPageSize.value = EMBED_PAGE_SIZE;
+		delete currentQuery.pageSize;
+	} else if (rowsPerPage.value !== preferredPageSize.value) {
 		currentQuery.pageSize = rowsPerPage.value.toString();
 		preferredPageSize.value = rowsPerPage.value;
 	} else {
@@ -521,7 +568,7 @@ const savePaginationPreferences = async () => {
 		props.tabKey,
 		{
 			sort: props.persistKeyExclusions.includes(sortBy.value) ? preferredSort.value : sortBy.value,
-			pageSize: rowsPerPage.value,
+			...(isEmbedMode.value ? {} : { pageSize: rowsPerPage.value }),
 		},
 	);
 
@@ -557,7 +604,11 @@ const loadPaginationPreferences = async () => {
 		}
 	}
 
-	if (query.pageSize ?? localStorageValues.pageSize) {
+	if (isEmbedMode.value) {
+		rowsPerPage.value = EMBED_PAGE_SIZE;
+		emitPayload.pageSize = EMBED_PAGE_SIZE;
+		preferredPageSize.value = EMBED_PAGE_SIZE;
+	} else if (query.pageSize ?? localStorageValues.pageSize) {
 		const parsedSize = parseInt(
 			(query.pageSize as string) || String(localStorageValues.pageSize),
 			10,
@@ -620,7 +671,7 @@ defineExpose({
 			</div>
 			<PageViewLayoutList v-else>
 				<template #header>
-					<div :class="$style['filters-row']">
+					<div v-if="!isEmbedMode" :class="$style['filters-row']">
 						<div :class="$style.filters">
 							<slot name="breadcrumbs"></slot>
 							<N8nInput
@@ -673,6 +724,91 @@ defineExpose({
 							</div>
 						</div>
 					</div>
+					<template v-else>
+						<div v-if="$slots.breadcrumbs" :class="$style['filters-row']">
+							<slot name="breadcrumbs"></slot>
+						</div>
+						<Teleport :to="embedToolbarTarget ?? 'body'" :disabled="!embedToolbarTarget">
+							<div :class="$style.embedControls" data-test-id="resources-list-embed-controls">
+								<template v-if="props.uiConfig.searchEnabled">
+									<N8nInput
+										v-if="isSearchExpanded || Boolean(filtersModel.search)"
+										ref="search"
+										:model-value="filtersModel.search"
+										:class="$style.embedSearch"
+										:placeholder="getResourceText('search.placeholder', 'search.placeholder')"
+										size="medium"
+										clearable
+										data-test-id="resources-list-search"
+										@update:model-value="onSearch"
+										@blur="collapseSearchIfEmpty"
+									>
+										<template #prefix>
+											<N8nIcon icon="search" />
+										</template>
+									</N8nInput>
+									<N8nIconButton
+										v-else
+										variant="outline"
+										icon="search"
+										size="medium"
+										:aria-label="i18n.baseText('generic.search')"
+										data-test-id="resources-list-search-toggle"
+										@click="expandSearch"
+									/>
+								</template>
+								<N8nPopover
+									v-if="props.uiConfig.sortEnabled"
+									v-model:open="isSortPopoverOpen"
+									align="end"
+									width="200px"
+								>
+									<template #trigger>
+										<N8nIconButton
+											variant="outline"
+											icon="list-ordered"
+											size="medium"
+											:aria-label="getResourceText(`sort.${sortBy}`, `sort.${sortBy}`)"
+											data-test-id="resources-list-sort-toggle"
+										/>
+									</template>
+									<template #content>
+										<div :class="$style.embedSortList" data-test-id="resources-list-sort">
+											<button
+												v-for="sortOption in sortOptions"
+												:key="sortOption"
+												type="button"
+												:class="[
+													$style.embedSortOption,
+													sortBy === sortOption && $style.embedSortOptionActive,
+												]"
+												data-test-id="resources-list-sort-item"
+												@click="onSelectEmbedSort(sortOption)"
+											>
+												<span>{{ getResourceText(`sort.${sortOption}`, `sort.${sortOption}`) }}</span>
+												<N8nIcon v-if="sortBy === sortOption" icon="check" size="small" />
+											</button>
+										</div>
+									</template>
+								</N8nPopover>
+								<ResourceFiltersDropdown
+									v-if="props.uiConfig.showFiltersDropdown"
+									:keys="filterKeys"
+									:reset="resetFilters"
+									:model-value="filtersModel"
+									:shareable="shareable"
+									:just-icon="true"
+									@update:model-value="onUpdateFilters"
+									@update:filters-length="onUpdateFiltersLength"
+								>
+									<template #default="resourceFiltersSlotProps">
+										<slot name="filters" v-bind="resourceFiltersSlotProps" />
+									</template>
+								</ResourceFiltersDropdown>
+								<slot name="add-button"></slot>
+							</div>
+						</Teleport>
+					</template>
 
 					<slot name="callout"></slot>
 
@@ -694,7 +830,7 @@ defineExpose({
 						</N8nInfoTip>
 					</div>
 
-					<div class="pb-xs" />
+					<div v-if="!isEmbedMode" class="pb-xs" />
 				</template>
 
 				<slot name="preamble" />
@@ -706,7 +842,7 @@ defineExpose({
 					v-else-if="filteredAndSortedResources.length > 0"
 					ref="listWrapperRef"
 					data-test-id="resources-list-wrapper"
-					:class="$style.listWrapper"
+					:class="[$style.listWrapper, isEmbedMode && $style.embedNoScrollbar]"
 				>
 					<!-- FULL SCROLLING LIST (Shows all resources, filtering and sorting is done in this component) -->
 					<N8nRecycleScroller
@@ -739,6 +875,9 @@ defineExpose({
 								:items-per-page="rowsPerPage"
 								:total="totalItems"
 								:page-sizes="availablePageSizeOptions"
+								:show-total="!isEmbedMode"
+								:show-sizes="!isEmbedMode"
+								:hide-on-single-page="isEmbedMode"
 								data-test-id="resources-list-pagination"
 								@update:page="setCurrentPage"
 								@update:items-per-page="setRowsPerPage"
@@ -749,7 +888,7 @@ defineExpose({
 					<N8nDatatable
 						v-if="type === 'datatable'"
 						data-test-id="resources-table"
-						:class="$style.datatable"
+						:class="[$style.datatable, isEmbedMode && $style.datatableEmbed]"
 						:columns="getColumns()"
 						:rows="filteredAndSortedResources"
 						:current-page="currentPage"
@@ -847,6 +986,17 @@ defineExpose({
 	overflow-y: auto;
 }
 
+/* Embed mode: the list still scrolls (wheel/touch) but shows no scrollbar */
+.embedNoScrollbar,
+.embedNoScrollbar * {
+	scrollbar-width: none;
+	-ms-overflow-style: none;
+}
+
+.embedNoScrollbar *::-webkit-scrollbar {
+	display: none;
+}
+
 .listPagination {
 	display: flex;
 	justify-content: flex-end;
@@ -863,6 +1013,55 @@ defineExpose({
 
 .datatable {
 	padding-bottom: var(--spacing--sm);
+}
+
+.datatableEmbed {
+	:global(.pageSizeSelector) {
+		display: none;
+	}
+}
+
+.embedControls {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing--3xs);
+	justify-content: flex-end;
+}
+
+.embedSearch {
+	width: 170px;
+	max-width: 28vw;
+}
+
+.embedSortList {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing--4xs);
+}
+
+.embedSortOption {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing--xs);
+	width: 100%;
+	padding: var(--spacing--3xs) var(--spacing--2xs);
+	border: none;
+	border-radius: var(--radius);
+	background: transparent;
+	color: var(--color--text--shade-1);
+	font-size: var(--font-size--xs);
+	text-align: left;
+	cursor: pointer;
+
+	&:hover {
+		background-color: var(--color--background--light-1);
+	}
+}
+
+.embedSortOptionActive {
+	font-weight: var(--font-weight--medium);
+	color: var(--color--primary);
 }
 </style>
 

@@ -19,6 +19,12 @@ import type { RouteRecordName } from 'vue-router';
 import type { MockInstance } from 'vitest';
 import * as init from '@/app/init';
 import { middleware } from '@/app/utils/rbac/middleware';
+import { resetEmbedMode } from '@/app/composables/useEmbedMode';
+import { useWorkflowsListStore } from '@/app/stores/workflowsList.store';
+import { useProjectsStore } from '@/features/collaboration/projects/projects.store';
+import * as projectsApi from '@/features/collaboration/projects/projects.api';
+import { ProjectTypes } from '@/features/collaboration/projects/projects.types';
+import type { IWorkflowDb } from '@/Interface';
 
 const App = {
 	template: '<div />',
@@ -448,6 +454,107 @@ describe('router', () => {
 
 			await expect(router.push('/workflows')).resolves.toBeUndefined();
 			expect(router.currentRoute.value.name).toBe(VIEWS.SIGNIN);
+		}, 20000);
+	});
+
+	describe('embed mode route guard', () => {
+		const originalTopDescriptor = Object.getOwnPropertyDescriptor(window, 'top');
+
+		beforeEach(async () => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			Object.defineProperty(window, 'top', {
+				configurable: true,
+				get: () => ({}),
+			});
+			// Earlier session-expiry tests log out currentUser while leaving usersStore.initialized = true.
+			await useUsersStore().loginWithCookie();
+			vi.spyOn(projectsApi, 'getProject').mockResolvedValue({
+				id: 'proj-1',
+				name: 'Project 1',
+				type: ProjectTypes.Team,
+				icon: null,
+				relations: [],
+				scopes: [],
+				rolesManaged: false,
+				createdAt: '',
+				updatedAt: '',
+			});
+			useProjectsStore().myProjects = [
+				{
+					id: 'proj-1',
+					name: 'Project 1',
+					type: ProjectTypes.Team,
+					icon: null,
+					role: 'project:admin',
+					createdAt: '',
+					updatedAt: '',
+				},
+				{
+					id: 'proj-2',
+					name: 'Project 2',
+					type: ProjectTypes.Team,
+					icon: null,
+					role: 'project:admin',
+					createdAt: '',
+					updatedAt: '',
+				},
+			];
+		});
+
+		afterEach(async () => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			useProjectsStore().myProjects = [];
+			useProjectsStore().setCurrentProject(null);
+			if (originalTopDescriptor) {
+				Object.defineProperty(window, 'top', originalTopDescriptor);
+			}
+			await router.replace('/workflow/router-test-reset');
+		});
+
+		test('redirects home/shared/other projects to locked project and folder', async () => {
+			await router.push('/home/workflows?raptEmbed=1&raptProject=proj-1&raptFolder=folder-1');
+
+			expect(router.currentRoute.value.name).toBe(VIEWS.PROJECTS_FOLDERS);
+			expect(router.currentRoute.value.params).toMatchObject({
+				projectId: 'proj-1',
+				folderId: 'folder-1',
+			});
+
+			await router.push('/shared/workflows');
+			expect(router.currentRoute.value.name).toBe(VIEWS.PROJECTS_FOLDERS);
+			expect(router.currentRoute.value.params).toMatchObject({
+				projectId: 'proj-1',
+				folderId: 'folder-1',
+			});
+
+			await router.push('/projects/proj-2/workflows');
+			expect(router.currentRoute.value.name).toBe(VIEWS.PROJECTS_FOLDERS);
+			expect(router.currentRoute.value.params).toMatchObject({
+				projectId: 'proj-1',
+				folderId: 'folder-1',
+			});
+		}, 20000);
+
+		test('redirects /workflow/:id outside locked project back to locked list', async () => {
+			const workflowsListStore = useWorkflowsListStore();
+			vi.spyOn(workflowsListStore, 'fetchWorkflow').mockResolvedValue({
+				id: 'wf-other',
+				name: 'Other',
+				homeProject: { id: 'proj-other', name: 'Other', type: 'team' },
+			} as IWorkflowDb);
+
+			await router.push(
+				'/projects/proj-1/folders/folder-1/workflows?raptEmbed=1&raptProject=proj-1&raptFolder=folder-1',
+			);
+			await router.push('/workflow/wf-other');
+
+			expect(router.currentRoute.value.name).toBe(VIEWS.PROJECTS_FOLDERS);
+			expect(router.currentRoute.value.params).toMatchObject({
+				projectId: 'proj-1',
+				folderId: 'folder-1',
+			});
 		}, 20000);
 	});
 });

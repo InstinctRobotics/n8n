@@ -41,6 +41,7 @@ import { useWorkflowId } from '@/app/composables/useWorkflowId';
 import { useWorkflowSaveStore } from '@/app/stores/workflowSave.store';
 import { useBackendConnectionStore } from '@/app/stores/backendConnection.store';
 import { useSettingsStore } from '@n8n/stores/settings.store';
+import { useEmbedMode } from '@/app/composables/useEmbedMode';
 import { useInvalidNodeGroupCleanup } from '@/app/composables/useInvalidNodeGroupCleanup';
 
 export function useWorkflowSaving({
@@ -80,6 +81,7 @@ export function useWorkflowSaving({
 	const settingsStore = useSettingsStore();
 	const workflowId = useWorkflowId();
 	const { removeInvalidNodeGroups } = useInvalidNodeGroupCleanup();
+	const { isEmbedMode } = useEmbedMode();
 
 	// Preview hosts (template, workflow history, execution) render the real canvas
 	// and scope their subtree read-only through the editor context. The context is
@@ -108,6 +110,19 @@ export function useWorkflowSaving({
 			!getResourcePermissions(workflowDocumentStore.scopes).workflow.update
 		) {
 			next();
+			return;
+		}
+
+		if (isEmbedMode.value) {
+			// Embedded in the RAPT UI: never prompt, save and then leave. Stay put if the save fails.
+			if (saveStore.pendingSave) await saveStore.pendingSave;
+			const savedInEmbed = !uiStore.stateIsDirty || (await saveCurrentWorkflow({}, false));
+			if (savedInEmbed) {
+				uiStore.markStateClean();
+				next(await confirm());
+			} else {
+				next(false);
+			}
 			return;
 		}
 

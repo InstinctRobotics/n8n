@@ -28,6 +28,8 @@ import ResourcesListLayout from '@/app/components/layouts/ResourcesListLayout.vu
 import ResourcesListEmptyState from '@/app/components/layouts/ResourcesListEmptyState.vue';
 import { DEBOUNCE_TIME } from '@/app/constants';
 import { useDependencies } from '@/app/composables/useDependencies';
+import { useEmbedMode } from '@/app/composables/useEmbedMode';
+import { useFoldersStore } from '@/features/core/folders/folders.store';
 
 const i18n = useI18n();
 const route = useRoute();
@@ -41,6 +43,8 @@ const dataTableStore = useDataTableStore();
 const insightsStore = useInsightsStore();
 const projectsStore = useProjectsStore();
 const sourceControlStore = useSourceControlStore();
+const foldersStore = useFoldersStore();
+const { isEmbedMode, lockedProjectId, lockedFolderId } = useEmbedMode();
 const uiStore = useUIStore();
 const { fetchDependencyCounts } = useDependencies();
 
@@ -61,13 +65,32 @@ const filters = ref<BaseFilters>({
 	homeProject: '',
 });
 
+// In the RAPT embed a project is a folder: its tables are the ones named `<folder>__<name>`.
+const EMBED_TABLE_PREFIX_SEPARATOR = '__';
+const embedTablePrefix = ref<string | null>(null);
+
+const loadEmbedTablePrefix = async () => {
+	if (!isEmbedMode.value || !lockedProjectId.value || !lockedFolderId.value) return;
+	try {
+		await foldersStore.getFolderPath(lockedProjectId.value, lockedFolderId.value);
+		const name = foldersStore.getCachedFolder(lockedFolderId.value)?.name;
+		embedTablePrefix.value = name ? `${name}${EMBED_TABLE_PREFIX_SEPARATOR}`.toLowerCase() : null;
+	} catch {
+		embedTablePrefix.value = null;
+	}
+};
+
 const dataTableResources = computed<DataTableResource[]>(() =>
-	dataTableStore.dataTables.map((ds) => {
-		return {
-			...ds,
-			resourceType: 'dataTable',
-		};
-	}),
+	dataTableStore.dataTables
+		.filter(
+			(ds) => !embedTablePrefix.value || ds.name.toLowerCase().startsWith(embedTablePrefix.value),
+		)
+		.map((ds) => {
+			return {
+				...ds,
+				resourceType: 'dataTable',
+			};
+		}),
 );
 
 const totalCount = computed(() => dataTableStore.totalCount);
@@ -108,6 +131,7 @@ const delayedLoading = debounce(() => {
 }, 300);
 
 const fetchDataTables = async () => {
+	if (embedTablePrefix.value === null) await loadEmbedTablePrefix();
 	const projectIdFilter = projectPages.isOverviewSubPage ? '' : projectsStore.currentProjectId;
 	try {
 		delayedLoading();

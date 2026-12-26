@@ -23,6 +23,7 @@ import {
 	useWorkflowDocumentStore,
 	createWorkflowDocumentId,
 } from '@/app/stores/workflowDocument.store';
+import { resetEmbedMode, syncEmbedMode } from '@/app/composables/useEmbedMode';
 import { useNodeTypesStore } from '@/app/stores/nodeTypes.store';
 import { useReviewRequiredStore } from '@/features/workflow-reviews/reviewRequired.store';
 import { useWorkflowReviewStatusStore } from '@/features/workflow-reviews/reviewStatus.store';
@@ -999,6 +1000,36 @@ describe('WorkflowHeaderDraftPublishActions', () => {
 			const publishButton = getByTestId('workflow-open-publish-modal-button');
 			expect(publishButton).toBeInTheDocument();
 			expect(publishButton).toBeDisabled();
+		});
+	});
+
+	describe('Save button', () => {
+		const originalTop = Object.getOwnPropertyDescriptor(window, 'top');
+
+		afterEach(() => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			window.history.replaceState({}, '', '/');
+			if (originalTop) Object.defineProperty(window, 'top', originalTop);
+		});
+
+		it('shows the save button outside embed mode', () => {
+			const { getByTestId } = renderComponent({ props: defaultWorkflowProps });
+
+			expect(getByTestId('workflow-save-button')).toBeInTheDocument();
+		});
+
+		it('hides the save button in embed mode but keeps the publish button', () => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			Object.defineProperty(window, 'top', { configurable: true, get: () => ({}) });
+			window.history.replaceState({}, '', '/?raptEmbed=1');
+			syncEmbedMode();
+
+			const { queryByTestId } = renderComponent({ props: defaultWorkflowProps });
+
+			expect(queryByTestId('workflow-save-button')).not.toBeInTheDocument();
+			expect(queryByTestId('workflow-open-publish-modal-button')).toBeInTheDocument();
 		});
 	});
 

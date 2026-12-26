@@ -8,6 +8,8 @@ import { setActivePinia } from 'pinia';
 import { createTestingPinia } from '@pinia/testing';
 import { mock } from 'vitest-mock-extended';
 import { describe } from 'vitest';
+import { resetEmbedMode, syncEmbedMode } from '@/app/composables/useEmbedMode';
+import { registerEmbedFlushHandler } from '@/app/composables/useEmbedBridge';
 
 describe('useBeforeUnload', () => {
 	const defaultRoute = mock<ReturnType<typeof useRoute>>({ name: 'someRoute' });
@@ -29,6 +31,48 @@ describe('useBeforeUnload', () => {
 		uiStore = useUIStore();
 		canvasStore = useCanvasStore();
 		uiStore.markStateClean();
+	});
+
+	describe('embed mode', () => {
+		const originalTop = Object.getOwnPropertyDescriptor(window, 'top');
+
+		beforeEach(() => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			Object.defineProperty(window, 'top', { configurable: true, get: () => ({}) });
+			window.history.replaceState({}, '', '/?raptEmbed=1');
+			syncEmbedMode();
+		});
+
+		afterEach(() => {
+			sessionStorage.clear();
+			resetEmbedMode();
+			window.history.replaceState({}, '', '/');
+			if (originalTop) Object.defineProperty(window, 'top', originalTop);
+		});
+
+		it('should not prompt but flush the save when state is dirty', () => {
+			uiStore.markStateDirty();
+			const flush = vi.fn().mockResolvedValue(true);
+			registerEmbedFlushHandler(flush);
+			const { onBeforeUnload } = useBeforeUnload({ route: defaultRoute });
+			const event = new Event('beforeunload') as BeforeUnloadEvent;
+
+			const result = onBeforeUnload(event);
+
+			expect(result).toBeUndefined();
+			expect(flush).toHaveBeenCalledTimes(1);
+		});
+
+		it('should not flush when state is clean', () => {
+			const flush = vi.fn().mockResolvedValue(true);
+			registerEmbedFlushHandler(flush);
+			const { onBeforeUnload } = useBeforeUnload({ route: defaultRoute });
+
+			onBeforeUnload(new Event('beforeunload'));
+
+			expect(flush).not.toHaveBeenCalled();
+		});
 	});
 
 	describe('onBeforeUnload', () => {

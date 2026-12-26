@@ -112,6 +112,9 @@ import { nodeViewEventBus } from '@/app/event-bus';
 import type { PinDataSource } from '@/app/composables/usePinnedData';
 import { useClipboard } from '@n8n/composables/useClipboard';
 import { useBeforeUnload } from '@/app/composables/useBeforeUnload';
+import { useEmbedMode } from '@/app/composables/useEmbedMode';
+import { registerEmbedFlushHandler } from '@/app/composables/useEmbedBridge';
+import { useWorkflowSaveStore } from '@/app/stores/workflowSave.store';
 import { getResourcePermissions } from '@n8n/permissions';
 import NodeViewUnfinishedWorkflowMessage from '@/app/components/NodeViewUnfinishedWorkflowMessage.vue';
 import {
@@ -222,6 +225,19 @@ useActivityDetection();
 const { addBeforeUnloadEventBindings, removeBeforeUnloadEventBindings } = useBeforeUnload({
 	route,
 });
+const { isEmbedMode } = useEmbedMode();
+if (isEmbedMode.value) {
+	// Lets the parent UI (rapt:flush) and beforeunload save pending changes. Autosave itself is
+	// the regular workflow autosave (see useWorkflowSaving), which also runs in embed mode.
+	const saveStore = useWorkflowSaveStore();
+	const unregisterEmbedFlush = registerEmbedFlushHandler(async () => {
+		if (saveStore.pendingSave) await saveStore.pendingSave;
+		if (!uiStore.stateIsDirty) return true;
+		workflowSaving.cancelAutoSave();
+		return await workflowSaving.saveCurrentWorkflow({}, true);
+	});
+	onBeforeUnmount(unregisterEmbedFlush);
+}
 const { registerCustomAction, unregisterCustomAction } = useGlobalLinkActions();
 const { runWorkflow, runEntireWorkflow, stopCurrentExecution, stopWaitingForWebhook } =
 	useRunWorkflow({ router });
